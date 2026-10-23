@@ -3,5 +3,16 @@ config.php
 .vscode/
 .claude/settings.local.json
 *.sql
+!aurasaraf_app/database/schema.sql
 *.log
 *.zip
+*.sql.gz
+
+# Data runtime — wujud di server sahaja, jangan masuk git
+aurasaraf_app/storage/backups/
+aurasaraf_app/storage/sessions/*
+aurasaraf_app/storage/receipts/*
+!aurasaraf_app/storage/**/.gitkeep
+public_html/uploads/products/*
+public_html/uploads/testimonials/*
+!public_html/uploads/**/.gitkeep

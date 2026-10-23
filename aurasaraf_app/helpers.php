@@ -424,9 +424,6 @@ const MIME_RECEIPT = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' 
 function product_image_url(?string $file): string { return $file ? url('uploads/products/' . rawurlencode($file)) : ''; }
 function product_url(array $p): string { return url('product.php?id=' . (int)$p['id']); }
 
-/** Had gambar tambahan (slide) bagi satu produk, selain gambar utama. */
-const PRODUCT_GALLERY_MAX = 4;
-
 /** Gambar tambahan produk (products.gallery, JSON senarai nama fail). */
 function product_gallery(array $p): array
 {

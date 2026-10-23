@@ -44,11 +44,17 @@ if (is_post()) {
             if ($new !== '') { $uploaded[] = $new; if ($image) $trash[] = $image; $image = $new; }
             elseif (isset($_POST['remove_image']) && $image) { $trash[] = $image; $image = null; }
 
-            // Gambar tambahan: buang yang ditanda, kemudian tambah yang baharu (had PRODUCT_GALLERY_MAX)
+            // Susunan baharu dari borang (tarik-lepas). Hanya nama yang memang ada dalam
+            // galeri diterima; yang tidak disebut dikekalkan di hujung.
+            $order = array_values(array_intersect(array_map('strval', (array)($_POST['gallery_order'] ?? [])), $gallery));
+            $gallery = array_values(array_unique(array_merge($order, $gallery)));
+
+            // Gambar tambahan: buang yang ditanda, kemudian tambah yang baharu (tiada had;
+            // sekali simpan dihadkan oleh max_file_uploads PHP)
             $drop = array_map('strval', (array)($_POST['remove_gallery'] ?? []));
             foreach ($gallery as $i => $g) if (in_array($g, $drop, true)) { $trash[] = $g; unset($gallery[$i]); }
             $gallery = array_values($gallery);
-            $more = handle_upload_many('gallery', $dir, MIME_IMAGES, 3 * 1048576, PRODUCT_GALLERY_MAX - count($gallery));
+            $more = handle_upload_many('gallery', $dir, MIME_IMAGES, 3 * 1048576, PHP_INT_MAX);
             $uploaded = array_merge($uploaded, $more);
             $gallery  = array_merge($gallery, $more);
 
@@ -83,6 +89,19 @@ if (is_post()) {
             }
             $pdo->commit();
             foreach ($trash as $n) @unlink($dir . '/' . basename($n));
+            // Log trail: produk baharu, atau senarai medan yang berubah (harga paling penting).
+            if (empty($p['id'])) {
+                audit_log('product.create', 'Tambah produk ' . $d['name'] . ' (' . $d['sku'] . '), harga ' . money($d['price'])
+                    . (!empty($open) ? ', stok permulaan ' . $open : '') . '.', 'product', $id);
+            } else {
+                $label = ['sku' => 'SKU', 'name' => 'nama', 'size' => 'saiz', 'price' => 'harga', 'compare_price' => 'harga asal', 'low_stock' => 'amaran stok',
+                          'weight_g' => 'berat (g)', 'sort' => 'susunan', 'active' => 'papar', 'short_desc' => 'penerangan ringkas'];
+                $ubah = [];
+                foreach ($label as $k => $l) if ((string)$p[$k] != (string)$d[$k]) $ubah[] = $l . ' "' . mb_substr((string)$p[$k], 0, 60) . '" → "' . mb_substr((string)$d[$k], 0, 60) . '"';
+                foreach (['description' => 'penerangan', 'usage_steps' => 'cara penggunaan', 'warning' => 'amaran'] as $k => $l) if (trim((string)$p[$k]) !== $d[$k]) $ubah[] = $l . ' diubah';
+                if (($image ?: null) !== ($p['image'] ?: null) || $galleryJson !== ($p['gallery'] ?: null)) $ubah[] = 'gambar diubah (' . count(product_images(['image' => $image, 'gallery' => $galleryJson])) . ' gambar)';
+                if ($ubah) audit_log('product.update', $d['name'] . ': ' . implode('; ', $ubah) . '.', 'product', $id);
+            }
             flash('success', 'Produk disimpan.');
             redirect('admin/products.php');
         } catch (Throwable $ex) {
@@ -117,16 +136,19 @@ admin_header($id ? 'Sunting produk' : 'Tambah produk', 'products.php');
   <div class="md:col-span-2"><label class="lbl">Amaran penggunaan</label><textarea name="warning" rows="2" class="inp" placeholder="Untuk sapuan luaran sahaja dan bukan untuk diminum."><?= e($p['warning'] ?? '') ?></textarea></div>
   <div><label class="lbl">Gambar utama (JPG/PNG/WEBP, maks 3MB)</label><input type="file" name="image" accept="image/jpeg,image/png,image/webp" class="text-sm">
     <?php if ($p['image']): ?><div class="flex items-center gap-3 mt-2"><img src="<?= e(product_image_url($p['image'])) ?>" class="w-20 h-20 rounded object-cover border" alt=""><label class="text-sm"><input type="checkbox" name="remove_image"> Buang gambar</label></div><?php endif; ?>
-    <?php $gal = product_gallery($p); $room = PRODUCT_GALLERY_MAX - count($gal); ?>
-    <label class="lbl mt-4">Gambar tambahan untuk slide <span class="font-normal">(<?= count($gal) ?>/<?= PRODUCT_GALLERY_MAX ?>)</span></label>
-    <?php if ($gal): ?><div class="flex flex-wrap gap-3 mb-2">
-      <?php foreach ($gal as $g): ?><div class="text-xs space-y-1"><img src="<?= e(product_image_url($g)) ?>" class="w-20 h-20 rounded object-cover border" alt="">
+    <?php $gal = product_gallery($p); $batch = (int)ini_get('max_file_uploads') ?: 20; ?>
+    <label class="lbl mt-4">Gambar tambahan untuk slide <span class="font-normal">(<?= count($gal) ?> gambar · tiada had)</span></label>
+    <?php if ($gal): ?><p class="text-xs text-slate-500 mb-2">Tarik gambar (atau tekan ◀ ▶) untuk ubah susunan slide. Susunan disimpan bila tekan Simpan.</p>
+    <div id="galSort" class="grid grid-cols-3 sm:grid-cols-4 gap-2 mb-3">
+      <?php foreach ($gal as $g): ?><div class="gal-item rounded-lg border bg-slate-50 p-1.5 text-xs space-y-1 cursor-move" draggable="true">
+        <input type="hidden" name="gallery_order[]" value="<?= e($g) ?>">
+        <img src="<?= e(product_image_url($g)) ?>" class="w-full aspect-square rounded object-cover pointer-events-none" alt="">
+        <div class="flex justify-between"><button type="button" class="gal-left px-1.5 rounded hover:bg-slate-200" aria-label="Ke kiri">◀</button><button type="button" class="gal-right px-1.5 rounded hover:bg-slate-200" aria-label="Ke kanan">▶</button></div>
         <label class="flex items-center gap-1"><input type="checkbox" name="remove_gallery[]" value="<?= e($g) ?>"> Buang</label>
         <label class="flex items-center gap-1"><input type="radio" name="cover" value="<?= e($g) ?>"> Jadikan utama</label></div><?php endforeach; ?>
     </div><?php endif; ?>
-    <?php if ($room > 0): ?><input type="file" name="gallery[]" multiple accept="image/jpeg,image/png,image/webp" class="text-sm">
-      <p class="text-xs text-slate-500 mt-1">Boleh pilih beberapa gambar sekali gus (baki <?= $room ?>). Gambar dipapar sebagai slide di halaman produk dan bahagian atas kedai.</p>
-    <?php else: ?><p class="text-xs text-slate-500">Had penuh. Tanda "Buang" dahulu untuk tukar gambar.</p><?php endif; ?></div>
+    <input type="file" name="gallery[]" multiple accept="image/jpeg,image/png,image/webp" class="text-sm">
+    <p class="text-xs text-slate-500 mt-1">Boleh pilih beberapa gambar sekali gus (sehingga <?= $batch ?> sekali simpan, maks 3MB setiap satu) — simpan dan tambah lagi jika perlu. Gambar dipapar sebagai slide di halaman produk dan bahagian atas kedai.</p></div>
   <div class="space-y-3">
     <?php if (!$id): ?><div><label class="lbl">Stok permulaan</label><input name="opening_stock" type="number" min="0" class="inp" value="0"><p class="text-xs text-slate-500 mt-1">Direkod sebagai “stok masuk”.</p></div>
     <?php else: ?><p class="text-sm">Stok semasa: <b><?= (int)$p['stock'] ?></b>. Ubah melalui <a class="text-brand-leaf font-semibold" href="<?= e(url('admin/stock.php?product_id=' . $id)) ?>">halaman Stok</a> supaya ada rekod.</p><?php endif; ?>
@@ -134,4 +156,28 @@ admin_header($id ? 'Sunting produk' : 'Tambah produk', 'products.php');
   </div>
   <div class="md:col-span-2 flex gap-2"><button class="btn bg-brand text-white">Simpan</button><a href="<?= e(url('admin/products.php')) ?>" class="btn bg-slate-100">Batal</a></div>
 </form>
+<script>
+// Susun gambar galeri: tarik-lepas di komputer, butang ◀ ▶ di telefon.
+(function () {
+  var box = document.getElementById('galSort');
+  if (!box) return;
+  var seret = null;
+  box.addEventListener('dragstart', function (ev) { seret = ev.target.closest('.gal-item'); if (seret) seret.style.opacity = .4; });
+  box.addEventListener('dragend', function () { if (seret) seret.style.opacity = ''; seret = null; });
+  box.addEventListener('dragover', function (ev) {
+    var atas = ev.target.closest('.gal-item');
+    if (!seret || !atas || atas === seret) return;
+    ev.preventDefault();
+    var r = atas.getBoundingClientRect();
+    box.insertBefore(seret, ev.clientX > r.left + r.width / 2 ? atas.nextSibling : atas);
+  });
+  box.addEventListener('click', function (ev) {
+    var b = ev.target.closest('.gal-left, .gal-right');
+    if (!b) return;
+    var it = b.closest('.gal-item');
+    if (b.classList.contains('gal-left') && it.previousElementSibling) box.insertBefore(it, it.previousElementSibling);
+    if (b.classList.contains('gal-right') && it.nextElementSibling) box.insertBefore(it.nextElementSibling, it);
+  });
+})();
+</script>
 <?php admin_footer();

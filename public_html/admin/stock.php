@@ -36,6 +36,10 @@ if (is_post()) {
             'admin_id'    => (int)$admin['id'],
         ]);
         $pdo->commit();
+        $pn = array_column($products, 'name', 'id')[$productId] ?? ('#' . $productId);
+        audit_log('stock.' . $type, $pn . ': ' . ['in' => 'stok masuk', 'out' => 'stok keluar', 'adjust' => 'pelarasan kiraan fizikal'][$type]
+            . ' ' . ($delta >= 0 ? '+' : '') . $delta . ($type === 'adjust' ? ' (baki sebenar ' . $qty . ')' : '')
+            . (trim((string)($_POST['note'] ?? '')) !== '' ? ' — ' . mb_substr(trim((string)$_POST['note']), 0, 120) : '') . '.', 'product', $productId);
         flash('success', 'Pergerakan stok direkodkan (' . ($delta >= 0 ? '+' : '') . $delta . ').');
     } catch (Throwable $ex) {
         if ($pdo->inTransaction()) $pdo->rollBack();

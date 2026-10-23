@@ -41,7 +41,10 @@ page_head($p['name'] . ($p['size'] !== '' ? ' ' . $p['size'] : '') . ' — ' . $
         </div>
         <button type="button" class="gal-nav gal-prev" aria-label="Gambar sebelumnya">‹</button>
         <button type="button" class="gal-nav gal-next" aria-label="Gambar seterusnya">›</button>
+        <span class="gal-count" aria-live="polite"><span data-gal-now>1</span> / <?= count($imgs) ?></span>
+        <?php if (count($imgs) <= 8): /* gambar banyak: pembilang + thumbnail sudah cukup */ ?>
         <div class="gal-dots"><?php foreach ($imgs as $i => $img): ?><button type="button" aria-label="Gambar <?= $i + 1 ?>"<?= $i ? '' : ' class="on"' ?>></button><?php endforeach; ?></div>
+        <?php endif; ?>
       </div>
       <div class="gal-thumbs"><?php foreach ($imgs as $i => $img): ?><button type="button" aria-label="Gambar <?= $i + 1 ?>"<?= $i ? '' : ' class="on"' ?>><img src="<?= e(product_image_url($img)) ?>" alt="" loading="lazy"></button><?php endforeach; ?></div>
       <?php else: ?>

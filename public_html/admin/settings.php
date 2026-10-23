@@ -22,6 +22,7 @@ if (is_post()) {
             db()->prepare('UPDATE admins SET password_hash = ?, must_change_password = 0 WHERE id = ?')
                 ->execute([password_hash($new, PASSWORD_DEFAULT), $admin['id']]);
             session_regenerate_id(true);
+            audit_log('auth.password', 'Tukar kata laluan sendiri.', 'admin', $admin['id']);
             flash('success', 'Kata laluan ditukar.');
         }
     } elseif (($_POST['action'] ?? '') === 'spx_verify') {
@@ -46,9 +47,15 @@ if (is_post()) {
         } else {
             db()->prepare('UPDATE admins SET name = ?, email = ?, phone = ? WHERE id = ?')
                 ->execute([$nama, $emel, $fon, $admin['id']]);
+            $ubah = [];
+            foreach (['name' => [$nama, 'nama'], 'email' => [$emel, 'e-mel'], 'phone' => [$fon, 'telefon']] as $k => [$v, $l]) {
+                if ((string)$admin[$k] !== $v) $ubah[] = $l . ' "' . $admin[$k] . '" → "' . $v . '"';
+            }
+            if ($ubah) audit_log('admin.profile', 'Kemas kini profil sendiri: ' . implode('; ', $ubah) . '.', 'admin', $admin['id']);
             flash('success', 'Profil disimpan.');
         }
     } else {
+        $sebelum = settings_all(true);   // untuk log trail: hanya tetapan yang berubah direkod
         foreach ($keys as $k) {
             $v = mb_substr(trim((string)($_POST[$k] ?? '')), 0, 255);
             if (in_array($k, ['ship_sm', 'ship_ss', 'free_min', 'rate_markup'], true)) $v = (string)max(0, round((float)$v, 2));
@@ -81,6 +88,12 @@ if (is_post()) {
             elseif (isset($_POST['remove_qr']) && $old) { @unlink(PUBLIC_PATH . '/uploads/' . basename($old)); setting_set('qr_image', ''); }
             flash('success', 'Tetapan disimpan.');
         } catch (RuntimeException $ex) { flash('error', $ex->getMessage()); }
+        $ubah = [];
+        foreach (settings_all(true) as $k => $v) {
+            $lama = (string)($sebelum[$k] ?? '');
+            if ($lama !== (string)$v) $ubah[] = $k . ' "' . mb_substr($lama, 0, 60) . '" → "' . mb_substr((string)$v, 0, 60) . '"';
+        }
+        if ($ubah) audit_log('setting.update', 'Tetapan diubah: ' . implode('; ', $ubah) . '.', 'setting');
     }
     redirect('admin/settings.php');
 }

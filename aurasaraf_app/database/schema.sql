@@ -1,0 +1,278 @@
+-- Kedai Minyak Aura Saraf — skema MySQL/MariaDB
+-- Import melalui phpMyAdmin selepas cipta database (utf8mb4_unicode_ci)
+SET NAMES utf8mb4;
+
+CREATE TABLE IF NOT EXISTS admins (
+  id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  username      VARCHAR(50)  NOT NULL UNIQUE,
+  password_hash VARCHAR(255) NOT NULL,
+  name          VARCHAR(100) NOT NULL DEFAULT '',
+  email         VARCHAR(190) NOT NULL DEFAULT '',
+  phone         VARCHAR(30)  NOT NULL DEFAULT '',
+  -- superadmin = semua termasuk backup, log trail dan urus pemilik;
+  -- owner = boleh urus admin lain; staff = urus pesanan/produk/stok sahaja
+  role          ENUM('superadmin','owner','staff') NOT NULL DEFAULT 'staff',
+  -- dinaikkan selepas reset kata laluan; admin dipaksa tukar sebelum guna panel
+  must_change_password TINYINT(1) NOT NULL DEFAULT 0,
+  last_login    DATETIME NULL,
+  created_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Naik taraf pemasangan sedia ada: CREATE TABLE IF NOT EXISTS di atas tidak
+-- menyentuh jadual yang sudah wujud, jadi kolum baharu ditambah di sini.
+ALTER TABLE admins
+  ADD COLUMN IF NOT EXISTS name  VARCHAR(100) NOT NULL DEFAULT '' AFTER password_hash,
+  ADD COLUMN IF NOT EXISTS email VARCHAR(190) NOT NULL DEFAULT '' AFTER name,
+  ADD COLUMN IF NOT EXISTS phone VARCHAR(30)  NOT NULL DEFAULT '' AFTER email,
+  ADD COLUMN IF NOT EXISTS role  ENUM('superadmin','owner','staff') NOT NULL DEFAULT 'staff' AFTER phone,
+  ADD COLUMN IF NOT EXISTS must_change_password TINYINT(1) NOT NULL DEFAULT 0 AFTER role;
+ALTER TABLE admins MODIFY role ENUM('superadmin','owner','staff') NOT NULL DEFAULT 'staff';
+
+-- Jika tiada pemilik atau superadmin langsung, admin terawal dijadikan pemilik
+-- supaya sentiasa ada seseorang yang boleh urus yang lain. Peranan yang sudah
+-- ditetapkan (termasuk superadmin) tidak disentuh.
+UPDATE admins a
+  JOIN (SELECT MIN(id) AS id FROM admins) m ON a.id = m.id
+  JOIN (SELECT COUNT(*) AS c FROM admins WHERE role IN ('superadmin','owner')) k ON k.c = 0
+   SET a.role = 'owner';
+
+-- Log trail tindakan admin. Hanya ditambah (append-only) — jangan kemas kini atau padam baris.
+CREATE TABLE IF NOT EXISTS audit_logs (
+  id             BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  admin_id       INT UNSIGNED NULL,
+  admin_username VARCHAR(50)  NOT NULL DEFAULT '',   -- disimpan berasingan supaya kekal walaupun admin dipadam
+  action         VARCHAR(40)  NOT NULL,              -- cth. order.paid, product.update, auth.login
+  entity         VARCHAR(30)  NOT NULL DEFAULT '',
+  entity_id      VARCHAR(40)  NOT NULL DEFAULT '',
+  summary        VARCHAR(1000) NOT NULL DEFAULT '',
+  ip             VARCHAR(45)  NOT NULL DEFAULT '',
+  user_agent     VARCHAR(255) NOT NULL DEFAULT '',
+  created_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_time (created_at),
+  KEY idx_admin (admin_id, created_at),
+  KEY idx_action (action, created_at),
+  KEY idx_entity (entity, entity_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS login_attempts (
+  id           BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  ip           VARCHAR(45) NOT NULL,
+  username     VARCHAR(50) NOT NULL,
+  success      TINYINT(1)  NOT NULL DEFAULT 0,
+  attempted_at DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_ip_time (ip, attempted_at),
+  KEY idx_user_time (username, attempted_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS products (
+  id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  sku           VARCHAR(40)  NOT NULL UNIQUE,
+  name          VARCHAR(150) NOT NULL,
+  size          VARCHAR(40)  NOT NULL DEFAULT '',
+  short_desc    VARCHAR(255) NOT NULL DEFAULT '',
+  description   TEXT NULL,
+  price         DECIMAL(10,2) NOT NULL DEFAULT 0,
+  compare_price DECIMAL(10,2) NOT NULL DEFAULT 0,
+  image         VARCHAR(120) NULL,
+  stock         INT NOT NULL DEFAULT 0,
+  low_stock     INT NOT NULL DEFAULT 10,
+  active        TINYINT(1) NOT NULL DEFAULT 1,
+  sort          INT NOT NULL DEFAULT 0,
+  created_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Butiran halaman produk: cara penggunaan (satu langkah sebaris) dan amaran.
+ALTER TABLE products
+  ADD COLUMN IF NOT EXISTS usage_steps TEXT NULL AFTER description,
+  ADD COLUMN IF NOT EXISTS warning     TEXT NULL AFTER usage_steps;
+
+-- Gambar tambahan untuk slide (JSON senarai nama fail dalam uploads/products/).
+ALTER TABLE products ADD COLUMN IF NOT EXISTS gallery TEXT NULL AFTER image;
+
+CREATE TABLE IF NOT EXISTS orders (
+  id             INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  order_no       VARCHAR(20)  NOT NULL UNIQUE,
+  access_token   CHAR(32)     NOT NULL,
+  customer_name  VARCHAR(120) NOT NULL,
+  phone          VARCHAR(20)  NOT NULL,
+  email          VARCHAR(150) NOT NULL DEFAULT '',
+  address        VARCHAR(255) NOT NULL,
+  postcode       VARCHAR(10)  NOT NULL,
+  city           VARCHAR(80)  NOT NULL,
+  state          VARCHAR(40)  NOT NULL,
+  region         ENUM('SM','SS') NOT NULL DEFAULT 'SM',
+  note           VARCHAR(500) NOT NULL DEFAULT '',
+  subtotal       DECIMAL(10,2) NOT NULL,
+  shipping       DECIMAL(10,2) NOT NULL,
+  total          DECIMAL(10,2) NOT NULL,
+  payment_method ENUM('fpx','transfer','whatsapp') NOT NULL,
+  status         ENUM('new','pending_payment','paid','shipped','completed','cancelled') NOT NULL DEFAULT 'new',
+  receipt_file   VARCHAR(120) NULL,
+  bill_code      VARCHAR(40)  NULL,
+  payment_ref    VARCHAR(80)  NULL,
+  paid_at        DATETIME NULL,
+  courier        VARCHAR(60)  NOT NULL DEFAULT '',
+  tracking_no    VARCHAR(60)  NOT NULL DEFAULT '',
+  admin_note     VARCHAR(500) NOT NULL DEFAULT '',
+  stock_deducted TINYINT(1) NOT NULL DEFAULT 0,
+  ip             VARCHAR(45) NOT NULL DEFAULT '',
+  created_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  KEY idx_status (status), KEY idx_bill (bill_code), KEY idx_created (created_at), KEY idx_ip (ip, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Berat produk untuk kadar pos dan tempahan SPX (gram sebotol, termasuk kotak).
+ALTER TABLE products
+  ADD COLUMN IF NOT EXISTS weight_g INT NOT NULL DEFAULT 100 AFTER size;
+
+-- SPX Express: no. tracking disimpan dalam tracking_no dengan courier = 'spx'.
+-- spx_attempt = berapa kali ditempah (order_id SPX tidak boleh diguna semula
+-- selepas batal). spx_status_* = status parcel terkini dari webhook/semakan.
+ALTER TABLE orders
+  ADD COLUMN IF NOT EXISTS spx_attempt     TINYINT UNSIGNED NOT NULL DEFAULT 0 AFTER tracking_no,
+  ADD COLUMN IF NOT EXISTS spx_fee         DECIMAL(10,2) NULL AFTER spx_attempt,
+  ADD COLUMN IF NOT EXISTS spx_status_code VARCHAR(8)  NOT NULL DEFAULT '' AFTER spx_fee,
+  ADD COLUMN IF NOT EXISTS spx_status      VARCHAR(60) NOT NULL DEFAULT '' AFTER spx_status_code,
+  ADD COLUMN IF NOT EXISTS spx_status_at   DATETIME NULL AFTER spx_status,
+  ADD COLUMN IF NOT EXISTS spx_synced_at   DATETIME NULL AFTER spx_status_at,
+  ADD INDEX IF NOT EXISTS idx_tracking (tracking_no);
+
+-- J&T Express: sama seperti SPX, courier = 'jnt'. jnt_attempt menentukan
+-- txlogisticId (J&T memulangkan semula no. tracking lama jika id diguna semula,
+-- walaupun selepas batal). jnt_status_code = scanTypeCode terkini.
+ALTER TABLE orders
+  ADD COLUMN IF NOT EXISTS jnt_attempt     TINYINT UNSIGNED NOT NULL DEFAULT 0 AFTER spx_synced_at,
+  ADD COLUMN IF NOT EXISTS jnt_fee         DECIMAL(10,2) NULL AFTER jnt_attempt,
+  ADD COLUMN IF NOT EXISTS jnt_status_code VARCHAR(8)  NOT NULL DEFAULT '' AFTER jnt_fee,
+  ADD COLUMN IF NOT EXISTS jnt_status      VARCHAR(60) NOT NULL DEFAULT '' AFTER jnt_status_code,
+  ADD COLUMN IF NOT EXISTS jnt_status_at   DATETIME NULL AFTER jnt_status,
+  ADD COLUMN IF NOT EXISTS jnt_synced_at   DATETIME NULL AFTER jnt_status_at;
+
+CREATE TABLE IF NOT EXISTS order_items (
+  id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  order_id   INT UNSIGNED NOT NULL,
+  product_id INT UNSIGNED NULL,
+  sku        VARCHAR(40)  NOT NULL,
+  name       VARCHAR(150) NOT NULL,
+  price      DECIMAL(10,2) NOT NULL,
+  qty        INT NOT NULL,
+  line_total DECIMAL(10,2) NOT NULL,
+  CONSTRAINT fk_items_order   FOREIGN KEY (order_id)   REFERENCES orders(id)   ON DELETE CASCADE,
+  CONSTRAINT fk_items_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS stock_movements (
+  id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  product_id    INT UNSIGNED NOT NULL,
+  type          ENUM('in','out','adjust','sale','return') NOT NULL,
+  qty           INT NOT NULL COMMENT 'positif = masuk, negatif = keluar',
+  balance_after INT NOT NULL,
+  batch_no      VARCHAR(60)  NULL,
+  expiry_date   DATE NULL,
+  unit_cost     DECIMAL(10,2) NULL,
+  supplier      VARCHAR(120) NULL,
+  note          VARCHAR(255) NULL,
+  order_id      INT UNSIGNED NULL,
+  admin_id      INT UNSIGNED NULL,
+  created_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_product (product_id, created_at), KEY idx_expiry (expiry_date),
+  CONSTRAINT fk_move_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS settings (
+  skey   VARCHAR(64) PRIMARY KEY,
+  svalue TEXT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS payment_logs (
+  id         BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  order_id   INT UNSIGNED NULL,
+  source     VARCHAR(40) NOT NULL,
+  payload    TEXT NULL,
+  ip         VARCHAR(45) NOT NULL DEFAULT '',
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_order (order_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Semua trafik SPX (permintaan tanpa user_secret + respons) dan webhook.
+CREATE TABLE IF NOT EXISTS spx_logs (
+  id         BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  order_id   INT UNSIGNED NULL,
+  source     VARCHAR(60) NOT NULL,
+  payload    MEDIUMTEXT NULL,
+  ip         VARCHAR(45) NOT NULL DEFAULT '',
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_order (order_id), KEY idx_src_ip (source, ip, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Semua trafik J&T (permintaan tanpa password + respons) dan webhook.
+CREATE TABLE IF NOT EXISTS jnt_logs (
+  id         BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  order_id   INT UNSIGNED NULL,
+  source     VARCHAR(60) NOT NULL,
+  payload    MEDIUMTEXT NULL,
+  ip         VARCHAR(45) NOT NULL DEFAULT '',
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_order (order_id), KEY idx_src_ip (source, ip, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Cache anggaran kos pos kurier (12 jam) ikut kurier + poskod destinasi + berat (100g).
+CREATE TABLE IF NOT EXISTS shipping_quotes (
+  courier    VARCHAR(8) NOT NULL DEFAULT 'spx',
+  postcode   CHAR(5) NOT NULL,
+  grams      INT NOT NULL,
+  fee        DECIMAL(10,2) NOT NULL,
+  created_at DATETIME NOT NULL,
+  PRIMARY KEY (courier, postcode, grams)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- Pangkalan data lama: cache dahulu hanya untuk SPX.
+ALTER TABLE shipping_quotes
+  ADD COLUMN IF NOT EXISTS courier VARCHAR(8) NOT NULL DEFAULT 'spx' FIRST,
+  DROP PRIMARY KEY, ADD PRIMARY KEY (courier, postcode, grams);
+
+-- Testimoni pelanggan: gambar yang dimuat naik atau video YouTube.
+-- PENTING: bahagian ini hanya dipaparkan di storefront apabila setting kkliu_no
+-- diisi. Iklan produk tradisional yang membawa testimoni memerlukan kelulusan
+-- KKLIU daripada Lembaga Iklan Ubat — lihat CLAUDE.md.
+CREATE TABLE IF NOT EXISTS testimonials (
+  id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  kind       ENUM('image','youtube') NOT NULL,
+  image      VARCHAR(255) NOT NULL DEFAULT '',   -- fail dalam uploads/testimonials/
+  youtube_id VARCHAR(20)  NOT NULL DEFAULT '',   -- ID video sahaja, bukan URL penuh
+  author     VARCHAR(100) NOT NULL DEFAULT '',
+  caption    VARCHAR(500) NOT NULL DEFAULT '',
+  sort_order INT NOT NULL DEFAULT 0,
+  is_active  TINYINT(1) NOT NULL DEFAULT 1,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_papar (is_active, sort_order)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Data permulaan
+INSERT IGNORE INTO settings (skey, svalue) VALUES
+ ('shop_name','Minyak Aura Saraf'), ('company','Warisan Maktok Empire'),
+ ('whatsapp','0183775941'), ('whatsapp2','0192385941'), ('notify_email',''),
+ ('shop_address',''), ('shop_email',''),
+ ('ship_sm','8'), ('ship_ss','12'), ('free_min','0'),
+ ('bank_name',''), ('bank_acc',''), ('bank_holder',''), ('qr_image',''),
+ ('ssm_no',''), ('mal_no',''), ('kkliu_no',''),
+ -- '1' = papar bahagian testimoni di storefront. Lalai MATI secara sengaja.
+ ('testimonials_show',''),
+ -- SPX: alamat pengirim, 2 = drop-off (1 = pickup), kadar SPX di checkout MATI secara lalai.
+ ('spx_sender_name',''), ('spx_sender_phone',''), ('spx_sender_address',''),
+ ('spx_sender_postcode',''), ('spx_sender_city',''), ('spx_sender_state',''),
+ ('spx_collect','2'), ('spx_rates',''), ('spx_markup','0'), ('spx_pack_g','50'),
+ -- J&T: 6 = drop-off di kaunter (1 = pickup), PP_PM = bayar bulanan (akaun kontrak).
+ ('jnt_service','6'), ('jnt_paytype','PP_PM');
+
+-- Kadar pos checkout ikut kurier utama: '' = kadar tetap, 'spx' atau 'jnt'.
+-- Dipindah daripada tetapan lama spx_rates/spx_markup (sekali sahaja, INSERT IGNORE).
+INSERT IGNORE INTO settings (skey, svalue) SELECT 'rate_courier', IF(svalue = '1', 'spx', '') FROM settings WHERE skey = 'spx_rates';
+INSERT IGNORE INTO settings (skey, svalue) SELECT 'rate_markup', svalue FROM settings WHERE skey = 'spx_markup';
+INSERT IGNORE INTO settings (skey, svalue) VALUES ('rate_courier',''), ('rate_markup','0');
+
+INSERT IGNORE INTO products (sku, name, size, short_desc, description, price, stock, low_stock, sort) VALUES
+ ('MAS-30', 'Minyak Aura Saraf', '30ml',
+  'Minyak urut tradisional diperkaya minyak kelapa, minyak bidara dan akar herba.',
+  'Kegunaan luaran sahaja. Tidak dibenarkan untuk kanak-kanak bawah 12 tahun dan ibu mengandung.',
+  30.00, 0, 10, 1);

@@ -10,6 +10,12 @@ $low = $pdo->query('SELECT * FROM products WHERE active = 1 AND stock <= low_sto
 $exp = $pdo->query("SELECT m.batch_no, m.expiry_date, m.qty, p.name FROM stock_movements m JOIN products p ON p.id = m.product_id
     WHERE m.type = 'in' AND m.expiry_date IS NOT NULL AND m.expiry_date <= (CURDATE() + INTERVAL 90 DAY) ORDER BY m.expiry_date LIMIT 10")->fetchAll();
 $recent = $pdo->query('SELECT * FROM orders ORDER BY id DESC LIMIT 8')->fetchAll();
+// Carta 30 hari terakhir — butiran penuh di reports.php.
+[$cFrom, $cTo] = report_range([], 30);
+$siri  = report_series($cFrom, $cTo);
+$sum30 = report_summary($cFrom, $cTo);
+$top30 = array_slice(report_by_product($cFrom, $cTo), 0, 5);
+$pay30 = report_by('payment_method', $cFrom, $cTo);
 admin_header('Papan pemuka', 'index.php');
 // $href kosong = kad biasa; jika diisi, seluruh kad jadi pautan ke senarai kerja.
 $card = function ($label, $val, $sub = '', $href = '') {
@@ -25,6 +31,23 @@ $card = function ($label, $val, $sub = '', $href = '') {
   <?= $card('Perlu pos hari ini', (int)($cnt['paid'] ?? 0), 'sudah dibayar, belum dihantar →', url('admin/shipping.php')) ?>
   <?= $card('Jualan bulan ini', e(money($month['s'])), (int)$month['c'] . ' pesanan') ?>
   <?= $card('Unit terjual bulan ini', $units, 'botol') ?>
+</div>
+<div class="grid lg:grid-cols-3 gap-4 mb-6">
+  <section class="bg-white rounded-xl border p-4 lg:col-span-2">
+    <div class="flex items-baseline justify-between gap-2 mb-2">
+      <h2 class="font-semibold">Jualan 30 hari terakhir</h2>
+      <span class="text-sm text-slate-500"><?= e(money($sum30['hasil'])) ?> · <?= (int)$sum30['pesanan'] ?> pesanan · <?= (int)$sum30['unit'] ?> unit</span>
+    </div>
+    <div class="h-64"><canvas id="cartaJualan"></canvas></div>
+    <a href="<?= e(url('admin/reports.php')) ?>" class="text-sm text-brand-leaf font-semibold inline-block mt-2">Laporan penuh &amp; eksport CSV →</a>
+  </section>
+  <section class="bg-white rounded-xl border p-4">
+    <h2 class="font-semibold mb-2">Kaedah bayaran (30 hari)</h2>
+    <?php if (!$pay30): ?><p class="text-sm text-slate-500">Tiada jualan lagi.</p><?php else: ?><div class="h-40 mb-3"><canvas id="cartaBayaran"></canvas></div><?php endif; ?>
+    <h2 class="font-semibold mt-3 mb-1">Produk terlaris (30 hari)</h2>
+    <?php if (!$top30): ?><p class="text-sm text-slate-500">Tiada jualan lagi.</p><?php endif; ?>
+    <?php foreach ($top30 as $r): ?><div class="flex justify-between text-sm py-1.5 border-b last:border-0"><span><?= e($r['name']) ?></span><b><?= (int)$r['unit'] ?> unit</b></div><?php endforeach; ?>
+  </section>
 </div>
 <div class="grid lg:grid-cols-2 gap-4 mb-6">
   <section class="bg-white rounded-xl border p-4">
@@ -50,4 +73,19 @@ $card = function ($label, $val, $sub = '', $href = '') {
   <?php if (!$recent): ?><tr><td class="px-4 py-6 text-slate-500">Belum ada pesanan.</td></tr><?php endif; ?>
   </tbody></table>
 </section>
+<?php admin_chart_js(); ?>
+<script>
+(function () {
+  var d = <?= json_encode([
+      'labels'  => array_map(fn($k) => date('d/m', strtotime($k)), array_keys($siri)),
+      'hasil'   => array_column($siri, 'hasil'),
+      'pesanan' => array_column($siri, 'pesanan'),
+      'pl'      => array_map(fn($r) => pay_label($r['k']), $pay30),
+      'pd'      => array_map(fn($r) => (float)$r['hasil'], $pay30),
+  ], JSON_HEX_TAG | JSON_HEX_AMP) ?>;
+  carta_jualan(document.getElementById('cartaJualan'), d.labels, d.hasil, d.pesanan);
+  var el = document.getElementById('cartaBayaran');
+  if (el) carta_donat(el, d.pl, d.pd);
+})();
+</script>
 <?php admin_footer();

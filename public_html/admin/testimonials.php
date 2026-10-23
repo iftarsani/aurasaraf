@@ -29,6 +29,7 @@ if (is_post()) {
             } elseif ($yt !== '') {
                 db()->prepare('INSERT INTO testimonials (kind, youtube_id, author, caption, sort_order) VALUES ("youtube", ?, ?, ?, ?)')
                     ->execute([$yt, $author, $caption, $sort]);
+                audit_log('testimonial.create', 'Tambah video testimoni YouTube ' . $yt . ($author !== '' ? ' (' . $author . ')' : '') . '.', 'testimonial', db()->lastInsertId());
                 flash('success', 'Video testimoni ditambah.');
             } else {
                 $file = handle_upload('image', PUBLIC_PATH . TESTIMONI_DIR, MIME_IMAGES, 4 * 1048576);
@@ -37,6 +38,7 @@ if (is_post()) {
                 } else {
                     db()->prepare('INSERT INTO testimonials (kind, image, author, caption, sort_order) VALUES ("image", ?, ?, ?, ?)')
                         ->execute([$file, $author, $caption, $sort]);
+                    audit_log('testimonial.create', 'Tambah gambar testimoni' . ($author !== '' ? ' (' . $author . ')' : '') . '.', 'testimonial', db()->lastInsertId());
                     flash('success', 'Gambar testimoni ditambah.');
                 }
             }
@@ -59,6 +61,7 @@ if (is_post()) {
                     isset($_POST['is_active']) ? 1 : 0,
                     $row['id'],
                 ]);
+            audit_log('testimonial.update', 'Kemas kini testimoni #' . $row['id'] . (isset($_POST['is_active']) ? ' (aktif).' : ' (tidak aktif).'), 'testimonial', $row['id']);
             flash('success', 'Testimoni dikemas kini.');
 
         } elseif ($action === 'delete') {
@@ -67,6 +70,7 @@ if (is_post()) {
                 @unlink(PUBLIC_PATH . TESTIMONI_DIR . '/' . basename((string)$row['image']));
             }
             db()->prepare('DELETE FROM testimonials WHERE id = ?')->execute([$row['id']]);
+            audit_log('testimonial.delete', 'Padam testimoni #' . $row['id'] . ' (' . ($row['kind'] === 'image' ? 'gambar' : 'video') . ').', 'testimonial', $row['id']);
             flash('success', 'Testimoni dipadam.');
         }
     }

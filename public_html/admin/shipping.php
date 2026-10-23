@@ -30,6 +30,10 @@ if (is_post() && in_array($_POST['action'] ?? '', ['spx', 'jnt'], true)) {
         $r = $cour === 'spx' ? spx_book($pick) : jnt_book($pick);
         if ($r['ok']) {
             $_SESSION[$cour . '_booked'] = array_keys($r['ok']);
+            foreach ($r['ok'] as $oid => $trk) {
+                $bo = order_find((int)$oid);
+                audit_log('ship.book', ($bo['order_no'] ?? '#' . $oid) . ': ditempah di ' . $name . ' (pukal), tracking ' . $trk . '.', 'order', $oid);
+            }
             flash('success', count($r['ok']) . ' pesanan ditempah di ' . $name . ' dan ditanda DIHANTAR.');
         }
         foreach ($r['fail'] as $fid => $msg) {
@@ -58,6 +62,8 @@ if (is_post()) {
         $cour = courier_resolve((string)($r['courier'] ?? ''), (string)($r['courier_other'] ?? ''));
         if (order_mark_shipped($id, $cour, $track)) {
             $ok++;
+            $so = order_find($id);
+            audit_log('ship.manual', ($so['order_no'] ?? '#' . $id) . ': ditanda DIHANTAR dari Pos harian (' . ($cour !== '' ? courier_label($cour) : 'tiada kurier') . ', ' . $track . ').', 'order', $id);
             if (isset(couriers()[$cour])) $dipakai[] = $cour;
         } else {
             $gagal++;

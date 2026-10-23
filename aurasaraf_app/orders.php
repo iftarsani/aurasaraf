@@ -259,3 +259,100 @@ function notify_customer_shipped(array $o): void
 
     send_mail((string)$o['email'], "Pesanan {$o['order_no']} telah dipos", $body, (string)setting('shop_email'));
 }
+
+/* ---------- Laporan jualan ---------- */
+
+/** Status yang dikira sebagai jualan (sudah dibayar dan tidak dibatalkan). */
+const SQL_JUALAN = "o.status IN ('paid','shipped','completed')";
+
+/**
+ * Julat tarikh laporan dari ?from=&to= (Y-m-d). Tarikh tidak sah jatuh balik
+ * kepada $defaultDays hari terakhir; julat dihadkan kepada 366 hari.
+ * Pulangkan [from, to] — kedua-duanya inklusif.
+ */
+function report_range(array $q, int $defaultDays = 30): array
+{
+    $sah = fn($d) => is_string($d) && ($t = DateTime::createFromFormat('!Y-m-d', $d)) && $t->format('Y-m-d') === $d ? $t : null;
+    $to   = $sah($q['to'] ?? null) ?? new DateTime('today');
+    $from = $sah($q['from'] ?? null) ?? (clone $to)->modify('-' . ($defaultDays - 1) . ' days');
+    if ($from > $to) [$from, $to] = [$to, $from];
+    if ($from->diff($to)->days > 365) $from = (clone $to)->modify('-365 days');
+    return [$from->format('Y-m-d'), $to->format('Y-m-d')];
+}
+
+/** Syarat + parameter jualan dalam julat tarikh bayaran [from, to]. */
+function report_where(string $from, string $to): array
+{
+    return [SQL_JUALAN . ' AND o.paid_at >= ? AND o.paid_at < (? + INTERVAL 1 DAY)', [$from, $to]];
+}
+
+/** Ringkasan: hasil, pesanan, unit, caj pos dan purata nilai pesanan. */
+function report_summary(string $from, string $to): array
+{
+    [$w, $p] = report_where($from, $to);
+    $st = db()->prepare("SELECT COALESCE(SUM(o.total),0) hasil, COUNT(*) pesanan, COALESCE(SUM(o.shipping),0) pos,
+            COALESCE(SUM((SELECT SUM(qty) FROM order_items WHERE order_id = o.id)),0) unit
+        FROM orders o WHERE $w");
+    $st->execute($p);
+    $r = $st->fetch();
+    $r['purata'] = $r['pesanan'] > 0 ? $r['hasil'] / $r['pesanan'] : 0;
+    return $r;
+}
+
+/**
+ * Siri masa jualan, termasuk tempoh tanpa jualan (nilai 0) supaya carta tidak terlompat.
+ * $by = 'day' atau 'month'. Pulangkan [label => ['hasil'=>, 'pesanan'=>, 'unit'=>]].
+ */
+function report_series(string $from, string $to, string $by = 'day'): array
+{
+    [$w, $p] = report_where($from, $to);
+    $fmt = $by === 'month' ? '%Y-%m' : '%Y-%m-%d';
+    $st = db()->prepare("SELECT DATE_FORMAT(o.paid_at, '$fmt') k, SUM(o.total) hasil, COUNT(*) pesanan,
+            SUM((SELECT SUM(qty) FROM order_items WHERE order_id = o.id)) unit
+        FROM orders o WHERE $w GROUP BY k");
+    $st->execute($p);
+    $ada = [];
+    foreach ($st->fetchAll() as $r) $ada[$r['k']] = $r;
+
+    $out = [];
+    $d = new DateTime($by === 'month' ? substr($from, 0, 7) . '-01' : $from);
+    $akhir = new DateTime($to);
+    while ($d <= $akhir) {
+        $k = $d->format($by === 'month' ? 'Y-m' : 'Y-m-d');
+        $out[$k] = [
+            'hasil'   => (float)($ada[$k]['hasil'] ?? 0),
+            'pesanan' => (int)($ada[$k]['pesanan'] ?? 0),
+            'unit'    => (int)($ada[$k]['unit'] ?? 0),
+        ];
+        $d->modify($by === 'month' ? '+1 month' : '+1 day');
+    }
+    return $out;
+}
+
+/** Jualan mengikut produk (dari order_items, jadi nama/SKU ikut masa jualan). */
+function report_by_product(string $from, string $to): array
+{
+    [$w, $p] = report_where($from, $to);
+    $st = db()->prepare("SELECT oi.sku, MAX(oi.name) name, SUM(oi.qty) unit, SUM(oi.line_total) hasil
+        FROM order_items oi JOIN orders o ON o.id = oi.order_id WHERE $w GROUP BY oi.sku ORDER BY hasil DESC");
+    $st->execute($p);
+    return $st->fetchAll();
+}
+
+/** Jualan dikumpul ikut satu lajur orders yang dibenarkan (payment_method, state, region, courier). */
+function report_by(string $col, string $from, string $to): array
+{
+    if (!in_array($col, ['payment_method', 'state', 'region', 'courier'], true)) return [];
+    [$w, $p] = report_where($from, $to);
+    $st = db()->prepare("SELECT o.$col k, COUNT(*) pesanan, SUM(o.total) hasil FROM orders o WHERE $w GROUP BY o.$col ORDER BY hasil DESC");
+    $st->execute($p);
+    return $st->fetchAll();
+}
+
+/** Bilangan pesanan dicipta dalam julat, ikut status (termasuk batal dan belum bayar). */
+function report_status_counts(string $from, string $to): array
+{
+    $st = db()->prepare('SELECT status, COUNT(*) c FROM orders WHERE created_at >= ? AND created_at < (? + INTERVAL 1 DAY) GROUP BY status');
+    $st->execute([$from, $to]);
+    return $st->fetchAll(PDO::FETCH_KEY_PAIR);
+}

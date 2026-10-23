@@ -9,44 +9,69 @@ if (!$o) { flash('error', 'Pesanan tidak dijumpai.'); redirect('admin/orders.php
 if (is_post()) {
     csrf_check();
     $act = (string)($_POST['action'] ?? '');
+    // Log trail: setiap tindakan yang berjaya direkod dengan no. pesanan.
+    $log = fn(string $s) => audit_log('order.' . $act, $o['order_no'] . ': ' . $s, 'order', $id);
     try {
         if ($act === 'paid') {
-            order_mark_paid($id, trim((string)($_POST['payment_ref'] ?? '')), (int)$admin['id'])
-                ? flash('success', 'Ditanda DIBAYAR. Stok telah ditolak.') : flash('error', 'Status semasa tidak membenarkan tindakan ini.');
+            $ref = trim((string)($_POST['payment_ref'] ?? ''));
+            if (order_mark_paid($id, $ref, (int)$admin['id'])) {
+                $log('ditanda DIBAYAR secara manual (' . money($o['total']) . ($ref !== '' ? ', rujukan ' . $ref : '') . ').');
+                flash('success', 'Ditanda DIBAYAR. Stok telah ditolak.');
+            } else {
+                flash('error', 'Status semasa tidak membenarkan tindakan ini.');
+            }
         } elseif ($act === 'verify') {
-            bp_sync_order($o, 'admin') ? flash('success', 'Billplz mengesahkan bayaran diterima.') : flash('error', 'Billplz: bayaran belum diterima.');
+            if (bp_sync_order($o, 'admin')) {
+                $log('bayaran disahkan melalui Billplz.');
+                flash('success', 'Billplz mengesahkan bayaran diterima.');
+            } else {
+                flash('error', 'Billplz: bayaran belum diterima.');
+            }
         } elseif ($act === 'ship') {
             // Urutan status dikuatkuasakan dalam order_mark_shipped().
             $cour = courier_resolve((string)($_POST['courier'] ?? ''), (string)($_POST['courier_other'] ?? ''));
-            order_mark_shipped($id, $cour, (string)($_POST['tracking_no'] ?? ''))
-                ? flash('success', 'Ditanda DIHANTAR.')
-                : flash('error', 'Hanya pesanan yang sudah DIBAYAR boleh ditanda dihantar. Status semasa: ' . status_label($o['status']) . '.');
+            $trk = (string)($_POST['tracking_no'] ?? '');
+            if (order_mark_shipped($id, $cour, $trk)) {
+                $log('ditanda DIHANTAR (' . ($cour !== '' ? courier_label($cour) : 'tiada kurier') . ($trk !== '' ? ', ' . $trk : '') . ').');
+                flash('success', 'Ditanda DIHANTAR.');
+            } else {
+                flash('error', 'Hanya pesanan yang sudah DIBAYAR boleh ditanda dihantar. Status semasa: ' . status_label($o['status']) . '.');
+            }
         } elseif ($act === 'complete') {
             if ($o['status'] !== 'shipped') {
                 flash('error', 'Hanya pesanan yang sudah DIHANTAR boleh ditanda selesai. Status semasa: ' . status_label($o['status']) . '.');
             } else {
                 db()->prepare("UPDATE orders SET status='completed' WHERE id=?")->execute([$id]);
+                $log('ditanda SELESAI.');
                 flash('success', 'Pesanan SELESAI.');
             }
         } elseif ($act === 'spx_book') {
             $r = spx_book([$id]);
-            isset($r['ok'][$id])
-                ? flash('success', 'Ditempah di SPX. No. tracking: ' . $r['ok'][$id] . '. Cetak AWB dan lekat pada parcel.')
-                : flash('error', 'SPX: ' . ($r['fail'][$id] ?? 'gagal.'));
+            if (isset($r['ok'][$id])) {
+                $log('ditempah di SPX, tracking ' . $r['ok'][$id] . '.');
+                flash('success', 'Ditempah di SPX. No. tracking: ' . $r['ok'][$id] . '. Cetak AWB dan lekat pada parcel.');
+            } else {
+                flash('error', 'SPX: ' . ($r['fail'][$id] ?? 'gagal.'));
+            }
         } elseif ($act === 'spx_sync') {
             spx_sync([$o]) ? flash('success', 'Status SPX dikemas kini.') : flash('error', 'SPX belum ada maklumat untuk parcel ini. Cuba sebentar lagi.');
         } elseif ($act === 'spx_unbook') {
             spx_unbook($o);
+            $log('tempahan SPX ' . $o['tracking_no'] . ' dibatalkan.');
             flash('success', 'Tempahan SPX dibatalkan. Pesanan kembali ke DIBAYAR dan boleh ditempah semula.');
         } elseif ($act === 'jnt_book') {
             $r = jnt_book([$id]);
-            isset($r['ok'][$id])
-                ? flash('success', 'Ditempah di J&T. No. tracking: ' . $r['ok'][$id] . '. Cetak label dan lekat pada parcel.')
-                : flash('error', 'J&T: ' . ($r['fail'][$id] ?? 'gagal.'));
+            if (isset($r['ok'][$id])) {
+                $log('ditempah di J&T, tracking ' . $r['ok'][$id] . '.');
+                flash('success', 'Ditempah di J&T. No. tracking: ' . $r['ok'][$id] . '. Cetak label dan lekat pada parcel.');
+            } else {
+                flash('error', 'J&T: ' . ($r['fail'][$id] ?? 'gagal.'));
+            }
         } elseif ($act === 'jnt_sync') {
             jnt_sync([$o]) ? flash('success', 'Status J&T dikemas kini.') : flash('error', 'J&T belum ada imbasan untuk parcel ini. Cuba sebentar lagi.');
         } elseif ($act === 'jnt_unbook') {
             jnt_unbook($o);
+            $log('tempahan J&T ' . $o['tracking_no'] . ' dibatalkan.');
             flash('success', 'Tempahan J&T dibatalkan. Pesanan kembali ke DIBAYAR dan boleh ditempah semula.');
         } elseif ($act === 'cancel') {
             // Parcel kurier yang belum diambil mesti dibatalkan di kurier juga, jika
@@ -59,9 +84,16 @@ if (is_post()) {
                 try { jnt_cancel_remote($o); }
                 catch (Throwable $ex) { flash('error', 'Parcel ' . $o['tracking_no'] . ' TIDAK dapat dibatalkan di J&T (' . $ex->getMessage() . '). Hubungi cawangan J&T.'); }
             }
-            order_cancel($id, (int)$admin['id']) ? flash('success', 'Pesanan dibatalkan' . ((int)$o['stock_deducted'] ? ' dan stok dipulangkan.' : '.')) : flash('error', 'Sudah dibatalkan.');
+            if (order_cancel($id, (int)$admin['id'])) {
+                $log('DIBATALKAN (status sebelum: ' . status_label($o['status']) . ((int)$o['stock_deducted'] ? ', stok dipulangkan' : '') . ').');
+                flash('success', 'Pesanan dibatalkan' . ((int)$o['stock_deducted'] ? ' dan stok dipulangkan.' : '.'));
+            } else {
+                flash('error', 'Sudah dibatalkan.');
+            }
         } elseif ($act === 'note') {
-            db()->prepare('UPDATE orders SET admin_note=? WHERE id=?')->execute([mb_substr(trim((string)($_POST['admin_note'] ?? '')), 0, 500), $id]);
+            $nota = mb_substr(trim((string)($_POST['admin_note'] ?? '')), 0, 500);
+            db()->prepare('UPDATE orders SET admin_note=? WHERE id=?')->execute([$nota, $id]);
+            if ($nota !== (string)$o['admin_note']) $log('nota admin: "' . mb_substr($nota, 0, 200) . '".');
             flash('success', 'Nota disimpan.');
         } else {
             flash('error', 'Tindakan tidak dikenali.');

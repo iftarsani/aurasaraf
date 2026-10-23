@@ -26,11 +26,34 @@ background:radial-gradient(60rem 30rem at 85% 10%,rgba(47,125,74,.12),transparen
 .hero-grid{display:grid;gap:2.5rem;align-items:center}@media(min-width:860px){.hero-grid{grid-template-columns:1.15fr .85fr}}
 .hero-cta{display:flex;flex-wrap:wrap;align-items:center;gap:1rem 1.4rem;margin:1.8rem 0 1.4rem}.hero-meta{font-size:.9rem;color:var(--muted)}
 .ticks{list-style:none;display:flex;flex-wrap:wrap;gap:.5rem 1.4rem;padding:0;margin:0;font-weight:600;font-size:.92rem}.ticks li::before{content:"✓";color:var(--leaf);margin-right:.45em;font-weight:800}
-.hero-art{position:relative;display:grid;place-items:center;min-height:340px}
-.sun{position:absolute;width:min(380px,82%);aspect-ratio:1;border-radius:50%;background:var(--oil);box-shadow:inset -24px -24px 0 rgba(180,132,26,.18)}
-.bottle,.hero-img{position:relative;width:min(230px,52%);transform:rotate(-9deg);filter:drop-shadow(0 28px 26px rgba(20,38,28,.28));animation:float 6s ease-in-out infinite}
-.hero-img{width:min(320px,70%);border-radius:var(--r)}
-@keyframes float{50%{transform:rotate(-6deg) translateY(-10px)}}
+/* Hero: foto produk dalam bingkai besar, dengan bayang emas di belakang dan lencana harga */
+.hero-art{position:relative;display:grid;place-items:center;padding:0 0 1.5rem}
+.hero-art::before{content:"";position:absolute;width:min(420px,86%);aspect-ratio:4/5;border-radius:32px;background:linear-gradient(150deg,var(--oil),var(--gold));transform:rotate(5deg) translate(14px,6px);opacity:.55}
+.hero-frame{position:relative;width:min(420px,86%);aspect-ratio:4/5;border-radius:32px;overflow:hidden;background:#fff;box-shadow:0 40px 70px -30px rgba(20,38,28,.5),0 0 0 6px #fff}
+.hero-frame>.hero-img,.hero-slides img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.hero-empty{position:absolute;inset:0;display:grid;place-items:center;background:radial-gradient(circle at 50% 60%,var(--oil),#fbf3d3 70%)}
+.hero-empty .bottle{width:42%}
+.hero-dots{position:absolute;left:0;right:0;bottom:14px;display:flex;justify-content:center;gap:6px}
+.hero-dots i{width:7px;height:7px;border-radius:99px;background:rgba(20,38,28,.25);transition:width .3s,background .3s}.hero-dots i.on{width:20px;background:var(--gold)}
+.hero-badge{position:absolute;left:max(0px,calc(50% - 250px));bottom:.2rem;display:grid;gap:.05rem;background:var(--green);color:#fff;text-decoration:none;padding:.8rem 1.15rem;border-radius:18px;box-shadow:0 16px 30px -12px rgba(12,36,24,.6);animation:float 6s ease-in-out infinite}
+.hero-badge small{font-size:.75rem;opacity:.75}.hero-badge b{font:700 1.5rem var(--serif);color:var(--oil)}.hero-badge s{font-size:.8rem;opacity:.6}
+.bottle{position:relative;filter:drop-shadow(0 20px 20px rgba(20,38,28,.22))}
+@keyframes float{50%{transform:translateY(-8px)}}
+
+/* Jalur kelebihan di bawah hero */
+.perks{background:var(--green);color:#fff}
+.perks-in{display:grid;grid-template-columns:repeat(2,1fr);gap:1rem 1.5rem;padding:1.3rem 0}@media(min-width:860px){.perks-in{grid-template-columns:repeat(4,1fr)}}
+.perks-in>div{display:flex;align-items:center;gap:.75rem}.perks span{font-size:1.4rem;width:2.6rem;height:2.6rem;flex:none;display:grid;place-items:center;border-radius:12px;background:rgba(255,255,255,.1)}
+.perks p{margin:0;display:grid;line-height:1.3}.perks b{font-size:.95rem}.perks small{color:#b9cfc0;font-size:.8rem}
+
+/* Galeri: jalur gambar yang digeser */
+.sec-tight{padding:clamp(2.5rem,5vw,4rem) 0}
+.strip-head{display:flex;align-items:end;justify-content:space-between;gap:1rem}.strip-head h2{margin:0}
+.strip-nav{display:flex;gap:.5rem}.strip-nav button{width:44px;height:44px;border-radius:50%;border:1.5px solid var(--line);background:#fff;color:var(--green);font:400 1.6rem/1 var(--serif);cursor:pointer;padding-bottom:4px}.strip-nav button:hover{border-color:var(--green)}
+.strip{display:flex;gap:1rem;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:1.5rem max(20px,calc((100% - 1120px)/2));outline:none}
+.strip::-webkit-scrollbar{display:none}
+.strip a{flex:0 0 clamp(200px,26vw,300px);aspect-ratio:4/5;border-radius:var(--r);overflow:hidden;background:#fff;scroll-snap-align:start;box-shadow:0 10px 24px -14px rgba(20,38,28,.35)}
+.strip img{width:100%;height:100%;object-fit:cover;transition:transform .5s}.strip a:hover img{transform:scale(1.05)}
 .hero-copy>*{animation:rise .7s both}.hero-copy>*:nth-child(2){animation-delay:.08s}.hero-copy>*:nth-child(3){animation-delay:.16s}.hero-copy>*:nth-child(4){animation-delay:.24s}.hero-copy>*:nth-child(5){animation-delay:.32s}
 @keyframes rise{from{opacity:0;transform:translateY(16px)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;scroll-behavior:auto}}
@@ -98,11 +121,23 @@ table.items{width:100%;border-collapse:collapse;margin:1rem 0}table.items td,tab
 .btn-wa{background:#1fa855;box-shadow:0 6px 0 #12753a}.btn-gold{background:var(--gold);box-shadow:0 6px 0 #7a560f}
 
 /* Senarai produk (index) */
-.pgrid{display:grid;gap:1rem;margin-top:2rem;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
-.pcard{display:flex;flex-direction:column;gap:.35rem;background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:1rem;text-decoration:none;transition:transform .2s,box-shadow .2s}
-.pcard:hover{transform:translateY(-4px);box-shadow:0 12px 24px rgba(20,38,28,.08)}.pcard.is-out{opacity:.65}
-.pcard-img{aspect-ratio:1;display:grid;place-items:center;background:var(--cream);border-radius:calc(var(--r) - 6px);overflow:hidden;margin-bottom:.4rem}
-.pcard-img img{width:100%;height:100%;object-fit:cover}.pcard-img .bottle{width:42%;transform:none;animation:none}
+.pgrid{display:grid;gap:1.4rem;margin-top:2rem;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+/* Satu produk sahaja: kad melintang (gambar kiri, butiran kanan) supaya tiada ruang kosong */
+.pgrid:has(.pcard:only-child){grid-template-columns:1fr}
+@media(min-width:760px){.pcard:only-child{display:grid;grid-template-columns:minmax(0,380px) 1fr;align-content:center;column-gap:2.5rem;padding:1rem}
+.pcard:only-child{grid-template-rows:1fr repeat(4,auto) 1fr}.pcard:only-child .pcard-img{grid-row:1/-1;margin:0}.pcard:only-child>:not(.pcard-img){grid-column:2}
+.pcard:only-child>b{grid-row:2}.pcard:only-child>p{grid-row:3}.pcard:only-child>.pcard-price{grid-row:4}.pcard:only-child>.pcard-more{grid-row:5}.pcard:only-child>:not(.pcard-img){margin-inline:0}
+.pcard:only-child b{font-size:clamp(1.6rem,3vw,2.4rem);align-self:end}.pcard:only-child p{font-size:1.05rem;max-width:46ch}
+.pcard:only-child .pcard-price{font:700 1.6rem var(--serif);margin-top:.6rem}.pcard:only-child .pcard-more{align-self:start;margin-top:.8rem;background:var(--green);color:#fff;padding:.7em 1.4em;border-radius:99px;width:max-content}}
+.pcard{display:flex;flex-direction:column;gap:.35rem;background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:.7rem .7rem 1.2rem;text-decoration:none;transition:transform .2s,box-shadow .2s}
+.pcard>:not(.pcard-img){margin-inline:.5rem}
+.pcard:hover{transform:translateY(-4px);box-shadow:0 18px 34px -16px rgba(20,38,28,.3)}.pcard.is-out{opacity:.65}
+.pcard-img{position:relative;aspect-ratio:4/5;display:grid;place-items:center;background:var(--cream);border-radius:calc(var(--r) - 6px);overflow:hidden;margin-bottom:.6rem}
+.pcard-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:opacity .4s,transform .6s}.pcard:hover .pcard-img img{transform:scale(1.04)}
+.pcard-img img.alt{opacity:0}.pcard:hover .pcard-img.has-alt img.alt{opacity:1}
+.pcard-img .bottle{width:38%}
+.pcard-count,.pcard-sale{position:absolute;top:.7rem;font-size:.72rem;font-weight:700;padding:.3em .75em;border-radius:99px}
+.pcard-count{right:.7rem;background:rgba(255,255,255,.9);color:var(--ink)}.pcard-sale{left:.7rem;background:var(--red);color:#fff}
 .pcard b{font:700 1.15rem var(--serif)}.pcard b small{font:500 .85rem var(--sans);color:var(--muted)}
 .pcard p{margin:0;color:#3c4a41;font-size:.92rem}
 .pcard-price{font-weight:700;display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;margin-top:auto;padding-top:.3rem}.pcard-price s{color:var(--muted);font-weight:500}
@@ -111,31 +146,32 @@ table.items{width:100%;border-collapse:collapse;margin:1rem 0}table.items td,tab
 
 /* Halaman butiran produk */
 .pd-grid{display:grid;gap:2.5rem;align-items:start}@media(min-width:860px){.pd-grid{grid-template-columns:.9fr 1.1fr}}
-.pd-art{display:grid;place-items:center;background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:1.5rem;aspect-ratio:1}
-.pd-art img{max-height:100%;object-fit:contain;border-radius:calc(var(--r) - 6px)}.pd-art .bottle{width:40%;transform:none;animation:none}
+.pd-art{position:relative;display:grid;place-items:center;background:#fff;border-radius:24px;aspect-ratio:4/5;overflow:hidden;box-shadow:0 30px 60px -30px rgba(20,38,28,.45)}
+.pd-art>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.pd-art .bottle{width:38%}
 @media(min-width:860px){.pd-media{position:sticky;top:84px}}
 
 /* Slide gambar produk: geser di telefon, anak panah/titik/thumbnail di komputer */
 .gal{position:relative;padding:0;overflow:hidden;display:block}
 .gal-track{display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;scrollbar-width:none;outline:none}
 .gal-track::-webkit-scrollbar{display:none}
-.gal-slide{flex:0 0 100%;height:100%;display:grid;place-items:center;padding:1.5rem;scroll-snap-align:center}
-.gal-slide img{max-width:100%;max-height:100%;object-fit:contain;border-radius:calc(var(--r) - 6px)}
+.gal-slide{flex:0 0 100%;height:100%;scroll-snap-align:center}
+.gal-slide img{width:100%;height:100%;object-fit:cover}
+.gal-count{position:absolute;top:.8rem;right:.8rem;background:rgba(20,38,28,.7);color:#fff;font-size:.75rem;font-weight:700;padding:.3em .8em;border-radius:99px}
 .gal-nav{position:absolute;top:50%;translate:0 -50%;width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:rgba(255,253,247,.92);color:var(--green);font:400 1.8rem/1 var(--serif);cursor:pointer;display:grid;place-items:center;padding:0 0 4px;box-shadow:0 4px 14px rgba(20,38,28,.12);opacity:0;transition:opacity .2s}
 .gal-prev{left:.7rem}.gal-next{right:.7rem}
 .gal:hover .gal-nav,.gal-nav:focus-visible{opacity:1}@media(hover:none){.gal-nav{display:none}}
 .gal-dots{position:absolute;left:0;right:0;bottom:.8rem;display:flex;justify-content:center;gap:.45rem}
 .gal-dots button{width:8px;height:8px;border-radius:99px;border:0;padding:0;background:rgba(20,38,28,.25);cursor:pointer;transition:width .25s,background .25s}
 .gal-dots button.on{width:22px;background:var(--gold)}
-.gal-thumbs{display:flex;gap:.6rem;margin-top:.8rem;overflow-x:auto;scrollbar-width:none}
-.gal-thumbs button{flex:0 0 68px;height:68px;padding:3px;border:2px solid transparent;border-radius:12px;background:var(--paper);cursor:pointer;opacity:.6;transition:opacity .2s,border-color .2s}
+.gal-thumbs{position:relative;display:flex;gap:.6rem;margin-top:1rem;overflow-x:auto;scrollbar-width:none;scroll-behavior:smooth;padding-bottom:2px}
+.gal-thumbs button{flex:0 0 72px;height:90px;padding:3px;border:2px solid transparent;border-radius:12px;background:#fff;cursor:pointer;opacity:.6;transition:opacity .2s,border-color .2s}
 .gal-thumbs button.on,.gal-thumbs button:hover{opacity:1}.gal-thumbs button.on{border-color:var(--gold)}
 .gal-thumbs img{width:100%;height:100%;object-fit:cover;border-radius:8px}
 
 /* Gambar hero bertukar perlahan (fade) bila produk ada lebih satu gambar */
-.hero-slides{position:relative;display:grid;width:min(320px,70%);transform:rotate(-9deg);filter:drop-shadow(0 28px 26px rgba(20,38,28,.28));animation:float 6s ease-in-out infinite}
-.hero-slides img{grid-area:1/1;width:100%;height:100%;object-fit:cover;border-radius:var(--r);opacity:0;transition:opacity 1s ease}
-.hero-slides img.on{opacity:1}
+.hero-slides{position:absolute;inset:0}
+.hero-slides img{opacity:0;transform:scale(1.04);transition:opacity 1.2s ease,transform 5s ease}
+.hero-slides img.on{opacity:1;transform:scale(1)}
 .pd-name{font-size:clamp(2rem,5vw,3.2rem)}.pd-name small{font:500 1rem var(--sans);color:var(--muted);letter-spacing:0}
 .pd-price{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap;font:700 1.8rem var(--serif);margin:1rem 0 1.4rem}.pd-price s{font-size:1.1rem;color:var(--muted);font-weight:500}
 .pd-h{font-size:1.5rem;margin-top:2.2rem}

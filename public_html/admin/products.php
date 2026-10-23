@@ -7,19 +7,23 @@ if (is_post()) {
     csrf_check();
     $id = (int)($_POST['id'] ?? 0);
     $act = (string)($_POST['action'] ?? '');
-    if ($act === 'toggle') {
+    $st = db()->prepare('SELECT name, sku, active, image, gallery FROM products WHERE id = ?'); $st->execute([$id]);
+    $prod = $st->fetch() ?: null;
+    if ($prod && $act === 'toggle') {
         db()->prepare('UPDATE products SET active = 1 - active WHERE id = ?')->execute([$id]);
+        audit_log('product.toggle', $prod['name'] . ' (' . $prod['sku'] . ') ' . ($prod['active'] ? 'disorok dari kedai.' : 'dipapar di kedai.'), 'product', $id);
         flash('success', 'Status paparan dikemas kini.');
-    } elseif ($act === 'delete') {
+    } elseif ($prod && $act === 'delete') {
         $st = db()->prepare('SELECT COUNT(*) FROM order_items WHERE product_id = ?'); $st->execute([$id]);
         if ((int)$st->fetchColumn() > 0) {
             db()->prepare('UPDATE products SET active = 0 WHERE id = ?')->execute([$id]);
+            audit_log('product.toggle', $prod['name'] . ' (' . $prod['sku'] . ') disorok (cubaan padam, tetapi ada rekod pesanan).', 'product', $id);
             flash('error', 'Produk ada dalam rekod pesanan, jadi hanya disorok (bukan dipadam).');
         } else {
-            $st = db()->prepare('SELECT image, gallery FROM products WHERE id = ?'); $st->execute([$id]);
-            $imgs = product_images($st->fetch() ?: []);
+            $imgs = product_images($prod);
             db()->prepare('DELETE FROM products WHERE id = ?')->execute([$id]);
             foreach ($imgs as $img) @unlink(PUBLIC_PATH . '/uploads/products/' . basename($img));
+            audit_log('product.delete', 'Padam produk ' . $prod['name'] . ' (' . $prod['sku'] . ').', 'product', $id);
             flash('success', 'Produk dipadam.');
         }
     }

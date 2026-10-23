@@ -69,3 +69,4 @@ require APP_PATH . '/orders.php';
 require APP_PATH . '/billplz.php';
 require APP_PATH . '/spx.php';
 require APP_PATH . '/jnt.php';
+require APP_PATH . '/backup.php';

@@ -35,15 +35,33 @@ page_head($shopName . ' — minyak urut tradisional 30ml', 'Minyak urut tradisio
       <ul class="ticks"><li>Bahan semula jadi</li><li>Herba terpilih</li><li>Buatan Malaysia</li></ul>
     </div>
     <div class="hero-art">
-      <div class="sun"></div>
       <?php $heroImgs = $hero ? product_images($hero) : []; ?>
-      <?php if (count($heroImgs) > 1): ?>
-        <div class="hero-slides" data-fade>
-          <?php foreach ($heroImgs as $i => $img): ?><img src="<?= e(product_image_url($img)) ?>" alt="<?= $i ? '' : e($hero['name']) ?>"<?= $i ? '' : ' class="on"' ?>><?php endforeach; ?>
-        </div>
-      <?php elseif ($heroImgs): ?><img class="hero-img" src="<?= e(product_image_url($heroImgs[0])) ?>" alt="<?= e($hero['name']) ?>">
-      <?php else: echo bottle_svg(); endif; ?>
+      <div class="hero-frame">
+        <?php if (count($heroImgs) > 1): ?>
+          <div class="hero-slides" data-fade>
+            <?php foreach ($heroImgs as $i => $img): ?><img src="<?= e(product_image_url($img)) ?>" alt="<?= $i ? '' : e($hero['name']) ?>"<?= $i ? ' loading="lazy"' : ' class="on" fetchpriority="high"' ?>><?php endforeach; ?>
+          </div>
+          <div class="hero-dots" aria-hidden="true"<?= count($heroImgs) > 10 ? ' hidden' : '' ?>><?php foreach ($heroImgs as $i => $img): ?><i<?= $i ? '' : ' class="on"' ?>></i><?php endforeach; ?></div>
+        <?php elseif ($heroImgs): ?><img class="hero-img" src="<?= e(product_image_url($heroImgs[0])) ?>" alt="<?= e($hero['name']) ?>" fetchpriority="high">
+        <?php else: ?><div class="hero-empty"><?= bottle_svg() ?></div><?php endif; ?>
+      </div>
+      <?php if ($hero): ?>
+        <a class="hero-badge" href="<?= e(product_url($hero)) ?>">
+          <small><?= e($hero['name']) ?><?= $hero['size'] !== '' ? ' · ' . e($hero['size']) : '' ?></small>
+          <b><?= e(money($hero['price'])) ?></b>
+          <?php if ((float)$hero['compare_price'] > (float)$hero['price']): ?><s><?= e(money($hero['compare_price'])) ?></s><?php endif; ?>
+        </a>
+      <?php endif; ?>
     </div>
+  </div>
+</section>
+
+<section class="perks" aria-label="Kelebihan membeli di sini">
+  <div class="wrap perks-in">
+    <div><span>🚚</span><p><b>Pos seluruh Malaysia</b><small>Semenanjung, Sabah &amp; Sarawak</small></p></div>
+    <div><span>🔒</span><p><b>Bayaran selamat</b><small><?= in_array('fpx', $payM, true) ? 'FPX online banking' : 'Transfer bank / DuitNow' ?></small></p></div>
+    <div><span>🌿</span><p><b>Bahan semula jadi</b><small>Kelapa, bidara &amp; akar herba</small></p></div>
+    <div><span>💬</span><p><b>Tanya terus</b><small>Kami jawab di WhatsApp</small></p></div>
   </div>
 </section>
 
@@ -52,11 +70,18 @@ page_head($shopName . ' — minyak urut tradisional 30ml', 'Minyak urut tradisio
 if ($products): ?>
 <section id="produk" class="sec sec-paper">
   <div class="wrap">
+    <p class="eyebrow">Kedai</p>
     <h2>Produk kami</h2>
     <div class="pgrid">
-      <?php foreach ($products as $p): $out = (int)$p['stock'] <= 0; ?>
+      <?php foreach ($products as $p): $out = (int)$p['stock'] <= 0; $pi = product_images($p); ?>
         <a class="pcard<?= $out ? ' is-out' : '' ?>" href="<?= e(product_url($p)) ?>">
-          <div class="pcard-img"><?php if ($p['image']): ?><img src="<?= e(product_image_url($p['image'])) ?>" alt="" loading="lazy"><?php else: echo bottle_svg(); endif; ?></div>
+          <div class="pcard-img<?= count($pi) > 1 ? ' has-alt' : '' ?>">
+            <?php if ($pi): ?><img src="<?= e(product_image_url($pi[0])) ?>" alt="" loading="lazy">
+              <?php if (count($pi) > 1): /* gambar kedua muncul bila tetikus di atas kad */ ?><img class="alt" src="<?= e(product_image_url($pi[1])) ?>" alt="" loading="lazy"><?php endif; ?>
+              <?php if (count($pi) > 1): ?><span class="pcard-count"><?= count($pi) ?> gambar</span><?php endif; ?>
+            <?php else: echo bottle_svg(); endif; ?>
+            <?php if ((float)$p['compare_price'] > (float)$p['price']): ?><span class="pcard-sale">Jimat <?= e(money((float)$p['compare_price'] - (float)$p['price'])) ?></span><?php endif; ?>
+          </div>
           <b><?= e($p['name']) ?> <small><?= e($p['size']) ?></small></b>
           <?php if ($p['short_desc'] !== ''): ?><p><?= e($p['short_desc']) ?></p><?php endif; ?>
           <span class="pcard-price"><?= e(money($p['price'])) ?>
@@ -66,6 +91,22 @@ if ($products): ?>
         </a>
       <?php endforeach; ?>
     </div>
+  </div>
+</section>
+<?php endif; ?>
+
+<?php
+// Galeri: semua gambar semua produk aktif, dipapar sebagai jalur yang boleh digeser.
+$galeri = [];
+foreach ($products as $p) foreach (product_images($p) as $img) $galeri[] = [$img, $p];
+if (count($galeri) >= 3): ?>
+<section class="sec sec-tight" aria-label="Galeri produk">
+  <div class="wrap">
+    <div class="strip-head"><h2>Galeri</h2>
+      <div class="strip-nav"><button type="button" data-strip="-1" aria-label="Sebelumnya">‹</button><button type="button" data-strip="1" aria-label="Seterusnya">›</button></div></div>
+  </div>
+  <div class="strip" id="strip" tabindex="0">
+    <?php foreach ($galeri as [$img, $p]): ?><a href="<?= e(product_url($p)) ?>"><img src="<?= e(product_image_url($img)) ?>" alt="<?= e($p['name']) ?>" loading="lazy"></a><?php endforeach; ?>
   </div>
 </section>
 <?php endif; ?>
@@ -264,5 +305,5 @@ if (testimonials_enabled() && ($testimoni = testimonials_list())): ?>
 <script>window.SHOP = <?= json_encode(['shipSM' => (float)setting('ship_sm', 8), 'shipSS' => (float)setting('ship_ss', 12), 'freeMin' => (float)setting('free_min', 0),
     'liveRates' => rate_courier() !== '', 'quoteUrl' => url('shipping-quote.php')], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?>;</script>
 <script src="<?= e(asset('assets/shop.js')) ?>" defer></script>
-<?php if (count($heroImgs) > 1): ?><script src="<?= e(asset('assets/gallery.js')) ?>" defer></script><?php endif; ?>
+<?php if (count($heroImgs) > 1 || count($galeri) >= 3): ?><script src="<?= e(asset('assets/gallery.js')) ?>" defer></script><?php endif; ?>
 <?php page_foot();

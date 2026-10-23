@@ -4,10 +4,22 @@ declare(strict_types=1);
 const LOGIN_MAX_FAILS  = 5;   // cubaan gagal
 const LOGIN_WINDOW_MIN = 15;  // dalam tempoh (minit)
 
-/** Peranan admin: label untuk paparan. */
+/**
+ * Peranan admin: label untuk paparan, dari paling berkuasa.
+ * superadmin = semua, termasuk backup, log trail dan urus pemilik/superadmin;
+ * owner = urus pemilik & staf; staff = pesanan, produk dan stok sahaja.
+ */
 function admin_roles(): array
 {
-    return ['owner' => 'Pemilik', 'staff' => 'Staf'];
+    return ['superadmin' => 'Superadmin', 'owner' => 'Pemilik', 'staff' => 'Staf'];
+}
+
+/** Peranan yang boleh diberi oleh $a — pemilik tidak boleh mencipta superadmin. */
+function admin_roles_assignable(?array $a = null): array
+{
+    $r = admin_roles();
+    if (!admin_is_superadmin($a)) unset($r['superadmin']);
+    return $r;
 }
 
 function admin_current(): ?array
@@ -33,10 +45,17 @@ function admin_name(?array $a = null): string
     return trim((string)($a['name'] ?? '')) !== '' ? (string)$a['name'] : (string)$a['username'];
 }
 
+/** Pemilik atau lebih tinggi (superadmin mewarisi semua kuasa pemilik). */
 function admin_is_owner(?array $a = null): bool
 {
     $a ??= admin_current();
-    return $a !== null && ($a['role'] ?? '') === 'owner';
+    return $a !== null && in_array($a['role'] ?? '', ['owner', 'superadmin'], true);
+}
+
+function admin_is_superadmin(?array $a = null): bool
+{
+    $a ??= admin_current();
+    return $a !== null && ($a['role'] ?? '') === 'superadmin';
 }
 
 function require_admin(): array
@@ -65,6 +84,51 @@ function require_owner(): array
         redirect('admin/index.php');
     }
     return $a;
+}
+
+/** Halaman yang hanya untuk superadmin (backup, log trail). */
+function require_superadmin(): array
+{
+    $a = require_admin();
+    if (!admin_is_superadmin($a)) {
+        flash('error', 'Halaman ini hanya untuk Superadmin.');
+        redirect('admin/index.php');
+    }
+    return $a;
+}
+
+/**
+ * Rekod satu tindakan dalam log trail (audit_logs). Jangan sekali-kali masukkan
+ * kata laluan atau rahsia dalam $summary. $who menggantikan admin semasa — dipakai
+ * semasa log masuk/keluar apabila sesi belum atau tidak lagi wujud.
+ * Kegagalan menulis log tidak pernah menggagalkan tindakan itu sendiri.
+ */
+function audit_log(string $action, string $summary = '', string $entity = '', $entityId = '', ?array $who = null): void
+{
+    try {
+        $who ??= admin_current();
+        db()->prepare('INSERT INTO audit_logs (admin_id, admin_username, action, entity, entity_id, summary, ip, user_agent)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+            ->execute([
+                isset($who['id']) ? (int)$who['id'] : null,
+                mb_substr((string)($who['username'] ?? ''), 0, 50),
+                mb_substr($action, 0, 40),
+                mb_substr($entity, 0, 30),
+                mb_substr((string)$entityId, 0, 40),
+                mb_substr($summary, 0, 1000),
+                client_ip(),
+                mb_substr((string)($_SERVER['HTTP_USER_AGENT'] ?? (PHP_SAPI === 'cli' ? 'cli' : '')), 0, 255),
+            ]);
+    } catch (Throwable $ex) {
+        error_log('audit_log: ' . $ex->getMessage());
+    }
+}
+
+/** Kategori log trail (awalan action) => label, untuk tapisan dan lencana. */
+function audit_categories(): array
+{
+    return ['auth' => 'Log masuk', 'order' => 'Pesanan', 'ship' => 'Penghantaran', 'product' => 'Produk', 'stock' => 'Stok',
+            'testimonial' => 'Testimoni', 'setting' => 'Tetapan', 'admin' => 'Akaun admin', 'backup' => 'Backup & eksport'];
 }
 
 /**
@@ -103,6 +167,8 @@ function admin_login(string $username, string $password): bool
 
     db()->prepare('INSERT INTO login_attempts (ip, username, success) VALUES (?, ?, ?)')
         ->execute([client_ip(), $username, $ok ? 1 : 0]);
+    $ok ? audit_log('auth.login', 'Log masuk berjaya.', 'admin', $row['id'], ['id' => $row['id'], 'username' => $username])
+        : audit_log('auth.failed', 'Cubaan log masuk gagal' . ($row ? ' (kata laluan salah).' : ' (username tidak wujud).'), 'admin', $row['id'] ?? '', ['id' => $row['id'] ?? null, 'username' => $username]);
 
     if ($ok) {
         session_regenerate_id(true);
@@ -117,6 +183,7 @@ function admin_login(string $username, string $password): bool
 }
 function admin_logout(): void
 {
+    if (admin_current()) audit_log('auth.logout', 'Log keluar.');
     $_SESSION = [];
     if (ini_get('session.use_cookies')) {
         $p = session_get_cookie_params();

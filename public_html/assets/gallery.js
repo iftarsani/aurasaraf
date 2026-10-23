@@ -10,6 +10,7 @@
     var dots = [].slice.call(gal.querySelectorAll('.gal-dots button'));
     var thumbs = gal.nextElementSibling && gal.nextElementSibling.classList.contains('gal-thumbs')
       ? [].slice.call(gal.nextElementSibling.querySelectorAll('button')) : [];
+    var now = gal.querySelector('[data-gal-now]');
     var cur = 0, timer = null;
 
     function go(i) { track.scrollTo({ left: ((i + n) % n) * track.clientWidth }); }
@@ -17,6 +18,10 @@
       cur = i;
       dots.forEach(function (d, k) { d.classList.toggle('on', k === i); });
       thumbs.forEach(function (t, k) { t.classList.toggle('on', k === i); });
+      if (now) now.textContent = i + 1;
+      // Bila thumbnail banyak, pastikan yang aktif kelihatan dalam jalurnya.
+      var t = thumbs[i];
+      if (t) t.parentNode.scrollTo({ left: t.offsetLeft - t.parentNode.clientWidth / 2 + t.clientWidth / 2 });
     }
     function stop() { clearInterval(timer); timer = null; }
 
@@ -40,15 +45,26 @@
     if (!still) timer = setInterval(function () { if (!document.hidden) go(cur + 1); }, 5000);
   });
 
-  // Laman utama: gambar hero bertukar dengan fade setiap 4 saat.
+  // Laman utama: jalur galeri — anak panah menggeser satu skrin.
+  var strip = document.getElementById('strip');
+  [].forEach.call(document.querySelectorAll('[data-strip]'), function (b) {
+    b.addEventListener('click', function () {
+      if (strip) strip.scrollBy({ left: +b.dataset.strip * strip.clientWidth * 0.8, behavior: 'smooth' });
+    });
+  });
+
+  // Laman utama: gambar hero bertukar dengan fade setiap 4 saat; titik di bawah ikut.
   if (still) return;
   [].forEach.call(document.querySelectorAll('[data-fade]'), function (box) {
     var imgs = box.querySelectorAll('img'), cur = 0;
+    var dots = box.parentNode.querySelectorAll('.hero-dots i');
     setInterval(function () {
       if (document.hidden) return;
       imgs[cur].classList.remove('on');
+      if (dots[cur]) dots[cur].classList.remove('on');
       cur = (cur + 1) % imgs.length;
       imgs[cur].classList.add('on');
+      if (dots[cur]) dots[cur].classList.add('on');
     }, 4000);
   });
 })();
