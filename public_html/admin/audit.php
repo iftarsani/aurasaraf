@@ -56,11 +56,9 @@ $warna = ['auth' => 'bg-slate-200 text-slate-700', 'order' => 'bg-emerald-100 te
 $link = function (array $r): string {
     $id = (string)$r['entity_id'];
     if ($id === '' || !ctype_digit($id)) return '';
-    return match ($r['entity']) {
-        'order'   => url('admin/order.php?id=' . $id),
-        'product' => url('admin/product-edit.php?id=' . $id),
-        default   => '',
-    };
+    if ($r['entity'] === 'order')   return url('admin/order.php?id=' . $id);
+    if ($r['entity'] === 'product') return url('admin/product-edit.php?id=' . $id);
+    return '';
 };
 $keep = array_filter(['q' => $q, 'who' => $who, 'cat' => $cat, 'from' => $from, 'to' => $to, 'per' => $per !== 50 ? $per : null], fn($v) => $v !== '' && $v !== null);
 admin_header('Log trail', 'audit.php');

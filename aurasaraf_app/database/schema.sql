@@ -20,12 +20,23 @@ CREATE TABLE IF NOT EXISTS admins (
 
 -- Naik taraf pemasangan sedia ada: CREATE TABLE IF NOT EXISTS di atas tidak
 -- menyentuh jadual yang sudah wujud, jadi kolum baharu ditambah di sini.
-ALTER TABLE admins
-  ADD COLUMN IF NOT EXISTS name  VARCHAR(100) NOT NULL DEFAULT '' AFTER password_hash,
-  ADD COLUMN IF NOT EXISTS email VARCHAR(190) NOT NULL DEFAULT '' AFTER name,
-  ADD COLUMN IF NOT EXISTS phone VARCHAR(30)  NOT NULL DEFAULT '' AFTER email,
-  ADD COLUMN IF NOT EXISTS role  ENUM('superadmin','owner','staff') NOT NULL DEFAULT 'staff' AFTER phone,
-  ADD COLUMN IF NOT EXISTS must_change_password TINYINT(1) NOT NULL DEFAULT 0 AFTER role;
+-- MySQL 8 tiada ADD COLUMN IF NOT EXISTS (MariaDB sahaja), jadi setiap kolum
+-- disemak dalam information_schema dahulu; ALTER hanya dijalankan jika tiada.
+SET @s = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'admins' AND COLUMN_NAME = 'name') = 0,
+  "ALTER TABLE admins ADD COLUMN name VARCHAR(100) NOT NULL DEFAULT '' AFTER password_hash", 'DO 0');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+SET @s = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'admins' AND COLUMN_NAME = 'email') = 0,
+  "ALTER TABLE admins ADD COLUMN email VARCHAR(190) NOT NULL DEFAULT '' AFTER name", 'DO 0');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+SET @s = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'admins' AND COLUMN_NAME = 'phone') = 0,
+  "ALTER TABLE admins ADD COLUMN phone VARCHAR(30) NOT NULL DEFAULT '' AFTER email", 'DO 0');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+SET @s = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'admins' AND COLUMN_NAME = 'role') = 0,
+  "ALTER TABLE admins ADD COLUMN role ENUM('superadmin','owner','staff') NOT NULL DEFAULT 'staff' AFTER phone", 'DO 0');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+SET @s = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'admins' AND COLUMN_NAME = 'must_change_password') = 0,
+  "ALTER TABLE admins ADD COLUMN must_change_password TINYINT(1) NOT NULL DEFAULT 0 AFTER role", 'DO 0');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
 ALTER TABLE admins MODIFY role ENUM('superadmin','owner','staff') NOT NULL DEFAULT 'staff';
 
 -- Jika tiada pemilik atau superadmin langsung, admin terawal dijadikan pemilik
@@ -83,12 +94,17 @@ CREATE TABLE IF NOT EXISTS products (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Butiran halaman produk: cara penggunaan (satu langkah sebaris) dan amaran.
-ALTER TABLE products
-  ADD COLUMN IF NOT EXISTS usage_steps TEXT NULL AFTER description,
-  ADD COLUMN IF NOT EXISTS warning     TEXT NULL AFTER usage_steps;
+SET @s = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'products' AND COLUMN_NAME = 'usage_steps') = 0,
+  "ALTER TABLE products ADD COLUMN usage_steps TEXT NULL AFTER description", 'DO 0');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+SET @s = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'products' AND COLUMN_NAME = 'warning') = 0,
+  "ALTER TABLE products ADD COLUMN warning TEXT NULL AFTER usage_steps", 'DO 0');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
 
 -- Gambar tambahan untuk slide (JSON senarai nama fail dalam uploads/products/).
-ALTER TABLE products ADD COLUMN IF NOT EXISTS gallery TEXT NULL AFTER image;
+SET @s = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'products' AND COLUMN_NAME = 'gallery') = 0,
+  "ALTER TABLE products ADD COLUMN gallery TEXT NULL AFTER image", 'DO 0');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
 
 CREATE TABLE IF NOT EXISTS orders (
   id             INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -123,31 +139,56 @@ CREATE TABLE IF NOT EXISTS orders (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Berat produk untuk kadar pos dan tempahan SPX (gram sebotol, termasuk kotak).
-ALTER TABLE products
-  ADD COLUMN IF NOT EXISTS weight_g INT NOT NULL DEFAULT 100 AFTER size;
+SET @s = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'products' AND COLUMN_NAME = 'weight_g') = 0,
+  "ALTER TABLE products ADD COLUMN weight_g INT NOT NULL DEFAULT 100 AFTER size", 'DO 0');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
 
 -- SPX Express: no. tracking disimpan dalam tracking_no dengan courier = 'spx'.
 -- spx_attempt = berapa kali ditempah (order_id SPX tidak boleh diguna semula
 -- selepas batal). spx_status_* = status parcel terkini dari webhook/semakan.
-ALTER TABLE orders
-  ADD COLUMN IF NOT EXISTS spx_attempt     TINYINT UNSIGNED NOT NULL DEFAULT 0 AFTER tracking_no,
-  ADD COLUMN IF NOT EXISTS spx_fee         DECIMAL(10,2) NULL AFTER spx_attempt,
-  ADD COLUMN IF NOT EXISTS spx_status_code VARCHAR(8)  NOT NULL DEFAULT '' AFTER spx_fee,
-  ADD COLUMN IF NOT EXISTS spx_status      VARCHAR(60) NOT NULL DEFAULT '' AFTER spx_status_code,
-  ADD COLUMN IF NOT EXISTS spx_status_at   DATETIME NULL AFTER spx_status,
-  ADD COLUMN IF NOT EXISTS spx_synced_at   DATETIME NULL AFTER spx_status_at,
-  ADD INDEX IF NOT EXISTS idx_tracking (tracking_no);
+SET @s = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'orders' AND COLUMN_NAME = 'spx_attempt') = 0,
+  "ALTER TABLE orders ADD COLUMN spx_attempt TINYINT UNSIGNED NOT NULL DEFAULT 0 AFTER tracking_no", 'DO 0');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+SET @s = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'orders' AND COLUMN_NAME = 'spx_fee') = 0,
+  "ALTER TABLE orders ADD COLUMN spx_fee DECIMAL(10,2) NULL AFTER spx_attempt", 'DO 0');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+SET @s = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'orders' AND COLUMN_NAME = 'spx_status_code') = 0,
+  "ALTER TABLE orders ADD COLUMN spx_status_code VARCHAR(8) NOT NULL DEFAULT '' AFTER spx_fee", 'DO 0');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+SET @s = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'orders' AND COLUMN_NAME = 'spx_status') = 0,
+  "ALTER TABLE orders ADD COLUMN spx_status VARCHAR(60) NOT NULL DEFAULT '' AFTER spx_status_code", 'DO 0');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+SET @s = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'orders' AND COLUMN_NAME = 'spx_status_at') = 0,
+  "ALTER TABLE orders ADD COLUMN spx_status_at DATETIME NULL AFTER spx_status", 'DO 0');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+SET @s = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'orders' AND COLUMN_NAME = 'spx_synced_at') = 0,
+  "ALTER TABLE orders ADD COLUMN spx_synced_at DATETIME NULL AFTER spx_status_at", 'DO 0');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+SET @s = IF((SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'orders' AND INDEX_NAME = 'idx_tracking') = 0,
+  "ALTER TABLE orders ADD INDEX idx_tracking (tracking_no)", 'DO 0');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
 
 -- J&T Express: sama seperti SPX, courier = 'jnt'. jnt_attempt menentukan
 -- txlogisticId (J&T memulangkan semula no. tracking lama jika id diguna semula,
 -- walaupun selepas batal). jnt_status_code = scanTypeCode terkini.
-ALTER TABLE orders
-  ADD COLUMN IF NOT EXISTS jnt_attempt     TINYINT UNSIGNED NOT NULL DEFAULT 0 AFTER spx_synced_at,
-  ADD COLUMN IF NOT EXISTS jnt_fee         DECIMAL(10,2) NULL AFTER jnt_attempt,
-  ADD COLUMN IF NOT EXISTS jnt_status_code VARCHAR(8)  NOT NULL DEFAULT '' AFTER jnt_fee,
-  ADD COLUMN IF NOT EXISTS jnt_status      VARCHAR(60) NOT NULL DEFAULT '' AFTER jnt_status_code,
-  ADD COLUMN IF NOT EXISTS jnt_status_at   DATETIME NULL AFTER jnt_status,
-  ADD COLUMN IF NOT EXISTS jnt_synced_at   DATETIME NULL AFTER jnt_status_at;
+SET @s = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'orders' AND COLUMN_NAME = 'jnt_attempt') = 0,
+  "ALTER TABLE orders ADD COLUMN jnt_attempt TINYINT UNSIGNED NOT NULL DEFAULT 0 AFTER spx_synced_at", 'DO 0');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+SET @s = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'orders' AND COLUMN_NAME = 'jnt_fee') = 0,
+  "ALTER TABLE orders ADD COLUMN jnt_fee DECIMAL(10,2) NULL AFTER jnt_attempt", 'DO 0');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+SET @s = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'orders' AND COLUMN_NAME = 'jnt_status_code') = 0,
+  "ALTER TABLE orders ADD COLUMN jnt_status_code VARCHAR(8) NOT NULL DEFAULT '' AFTER jnt_fee", 'DO 0');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+SET @s = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'orders' AND COLUMN_NAME = 'jnt_status') = 0,
+  "ALTER TABLE orders ADD COLUMN jnt_status VARCHAR(60) NOT NULL DEFAULT '' AFTER jnt_status_code", 'DO 0');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+SET @s = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'orders' AND COLUMN_NAME = 'jnt_status_at') = 0,
+  "ALTER TABLE orders ADD COLUMN jnt_status_at DATETIME NULL AFTER jnt_status", 'DO 0');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+SET @s = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'orders' AND COLUMN_NAME = 'jnt_synced_at') = 0,
+  "ALTER TABLE orders ADD COLUMN jnt_synced_at DATETIME NULL AFTER jnt_status_at", 'DO 0');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
 
 CREATE TABLE IF NOT EXISTS order_items (
   id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -227,9 +268,9 @@ CREATE TABLE IF NOT EXISTS shipping_quotes (
   PRIMARY KEY (courier, postcode, grams)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 -- Pangkalan data lama: cache dahulu hanya untuk SPX.
-ALTER TABLE shipping_quotes
-  ADD COLUMN IF NOT EXISTS courier VARCHAR(8) NOT NULL DEFAULT 'spx' FIRST,
-  DROP PRIMARY KEY, ADD PRIMARY KEY (courier, postcode, grams);
+SET @s = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'shipping_quotes' AND COLUMN_NAME = 'courier') = 0,
+  "ALTER TABLE shipping_quotes ADD COLUMN courier VARCHAR(8) NOT NULL DEFAULT 'spx' FIRST, DROP PRIMARY KEY, ADD PRIMARY KEY (courier, postcode, grams)", 'DO 0');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
 
 -- Testimoni pelanggan: gambar yang dimuat naik atau video YouTube.
 -- PENTING: bahagian ini hanya dipaparkan di storefront apabila setting kkliu_no

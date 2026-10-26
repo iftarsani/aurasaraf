@@ -62,12 +62,18 @@ if (is_post()) {
             if ($dup->fetchColumn()) {
                 flash('error', 'Username itu sudah digunakan.');
             } else {
-                db()->prepare('INSERT INTO admins (username, password_hash, name, email, phone, role)
-                               VALUES (?, ?, ?, ?, ?, ?)')
-                    ->execute([$username, password_hash($pass, PASSWORD_DEFAULT), $nama, $emel, $fon, $role]);
-                audit_log('admin.create', 'Tambah akaun ' . $username . ' sebagai ' . $roles[$role] . ($nama !== '' ? ' (' . $nama . ')' : '') . '.',
-                    'admin', db()->lastInsertId());
-                flash('success', 'Admin ' . $username . ' ditambah.');
+                try {
+                    db()->prepare('INSERT INTO admins (username, password_hash, name, email, phone, role)
+                                   VALUES (?, ?, ?, ?, ?, ?)')
+                        ->execute([$username, password_hash($pass, PASSWORD_DEFAULT), $nama, $emel, $fon, $role]);
+                    audit_log('admin.create', 'Tambah akaun ' . $username . ' sebagai ' . $roles[$role] . ($nama !== '' ? ' (' . $nama . ')' : '') . '.',
+                        'admin', db()->lastInsertId());
+                    flash('success', 'Admin ' . $username . ' ditambah.');
+                } catch (PDOException $ex) {
+                    // Lazimnya database live belum dinaik taraf — import semula schema.sql.
+                    error_log('admin create: ' . $ex->getMessage());
+                    flash('error', 'Admin gagal disimpan ke database: ' . $ex->getMessage() . ' — import semula database/schema.sql di phpMyAdmin.');
+                }
             }
         }
 

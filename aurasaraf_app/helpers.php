@@ -1,6 +1,13 @@
 <?php
 declare(strict_types=1);
 
+// Fungsi PHP 8 untuk hosting yang masih PHP 7 — tiada kesan di PHP 8.
+if (!function_exists('str_starts_with')) {
+    function str_starts_with(string $h, string $n): bool { return $n === '' || strncmp($h, $n, strlen($n)) === 0; }
+    function str_ends_with(string $h, string $n): bool { return $n === '' || substr($h, -strlen($n)) === $n; }
+    function str_contains(string $h, string $n): bool { return $n === '' || strpos($h, $n) !== false; }
+}
+
 function e($s): string { return htmlspecialchars((string)$s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
 function money($n): string { return 'RM' . number_format((float)$n, 2); }
 function is_post(): bool { return ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'; }
@@ -369,6 +376,25 @@ function payment_methods(): array
 }
 
 /* ---------- Muat naik fail ---------- */
+/** Tukar nilai php.ini seperti "8M" / "2G" kepada bait. */
+function ini_bytes(string $key): int
+{
+    $v = trim((string)ini_get($key));
+    $n = (int)$v;
+    $unit = ['g' => 30, 'm' => 20, 'k' => 10][strtolower(substr($v, -1))] ?? 0;
+    return $n << $unit;
+}
+
+/**
+ * POST melebihi post_max_size? PHP membuang SEMUA $_POST dan $_FILES secara
+ * senyap, jadi semak ini sebelum csrf_check() supaya admin dapat mesej yang betul.
+ */
+function upload_post_too_big(): bool
+{
+    $max = ini_bytes('post_max_size');
+    return $_SERVER['REQUEST_METHOD'] === 'POST' && !$_POST && $max > 0 && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > $max;
+}
+
 /**
  * Simpan fail muat naik dengan nama rawak. Pulangkan nama fail, '' jika tiada fail.
  * @throws RuntimeException jika fail tidak sah

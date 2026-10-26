@@ -11,6 +11,10 @@ if ($id) {
     if (!$p) { flash('error', 'Produk tidak dijumpai.'); redirect('admin/products.php'); }
 }
 $errors = [];
+if (upload_post_too_big()) {
+    flash('error', 'Jumlah gambar terlalu besar untuk server (had ' . round(ini_bytes('post_max_size') / 1048576) . 'MB sekali simpan) — tiada apa disimpan. Pilih kurang gambar dan simpan beberapa kali.');
+    redirect('admin/product-edit.php' . ($id ? '?id=' . $id : ''));
+}
 if (is_post()) {
     csrf_check();
     $d = [
@@ -148,13 +152,14 @@ admin_header($id ? 'Sunting produk' : 'Tambah produk', 'products.php');
         <label class="flex items-center gap-1"><input type="radio" name="cover" value="<?= e($g) ?>"> Jadikan utama</label></div><?php endforeach; ?>
     </div><?php endif; ?>
     <input type="file" name="gallery[]" multiple accept="image/jpeg,image/png,image/webp" class="text-sm">
-    <p class="text-xs text-slate-500 mt-1">Boleh pilih beberapa gambar sekali gus (sehingga <?= $batch ?> sekali simpan, maks 3MB setiap satu) — simpan dan tambah lagi jika perlu. Gambar dipapar sebagai slide di halaman produk dan bahagian atas kedai.</p></div>
+    <p class="text-xs text-slate-500 mt-1">Boleh pilih beberapa gambar sekali gus (sehingga <?= $batch ?> sekali simpan) — simpan dan tambah lagi jika perlu. Gambar besar dikecilkan secara automatik sebelum dihantar. Gambar dipapar sebagai slide di halaman produk dan bahagian atas kedai.</p>
+    <p id="upInfo" class="text-xs mt-1"></p></div>
   <div class="space-y-3">
     <?php if (!$id): ?><div><label class="lbl">Stok permulaan</label><input name="opening_stock" type="number" min="0" class="inp" value="0"><p class="text-xs text-slate-500 mt-1">Direkod sebagai “stok masuk”.</p></div>
     <?php else: ?><p class="text-sm">Stok semasa: <b><?= (int)$p['stock'] ?></b>. Ubah melalui <a class="text-brand-leaf font-semibold" href="<?= e(url('admin/stock.php?product_id=' . $id)) ?>">halaman Stok</a> supaya ada rekod.</p><?php endif; ?>
     <label class="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" name="active" <?= $p['active'] ? 'checked' : '' ?>> Papar di kedai</label>
   </div>
-  <div class="md:col-span-2 flex gap-2"><button class="btn bg-brand text-white">Simpan</button><a href="<?= e(url('admin/products.php')) ?>" class="btn bg-slate-100">Batal</a></div>
+  <div class="md:col-span-2 flex gap-2"><button id="btnSimpan" class="btn bg-brand text-white">Simpan</button><a href="<?= e(url('admin/products.php')) ?>" class="btn bg-slate-100">Batal</a></div>
 </form>
 <script>
 // Susun gambar galeri: tarik-lepas di komputer, butang ◀ ▶ di telefon.
@@ -177,6 +182,72 @@ admin_header($id ? 'Sunting produk' : 'Tambah produk', 'products.php');
     var it = b.closest('.gal-item');
     if (b.classList.contains('gal-left') && it.previousElementSibling) box.insertBefore(it, it.previousElementSibling);
     if (b.classList.contains('gal-right') && it.nextElementSibling) box.insertBefore(it.nextElementSibling, it);
+  });
+})();
+
+// Kecilkan gambar dalam pelayar sebelum dihantar: gambar telefon 3–5MB jadi
+// ~300KB, supaya banyak gambar muat dalam had upload hosting (post_max_size).
+(function () {
+  var HAD = <?= json_encode(['post' => ini_bytes('post_max_size'), 'fail' => min(3 * 1048576, ini_bytes('upload_max_filesize') ?: PHP_INT_MAX), 'bil' => $batch]) ?>;
+  var SISI = 1600, MB = 1048576;
+  var form = document.querySelector('form[enctype]'), info = document.getElementById('upInfo'), btn = document.getElementById('btnSimpan');
+  var inputs = form.querySelectorAll('input[type=file]');
+  if (!window.DataTransfer || !HTMLCanvasElement.prototype.toBlob) return;   // pelayar lama: hantar seperti biasa
+
+  function kecil(f) {
+    return new Promise(function (ok) {
+      if (!/^image\/(jpeg|png|webp)$/.test(f.type)) return ok(f);
+      var img = new Image(), u = URL.createObjectURL(f);
+      img.onerror = function () { URL.revokeObjectURL(u); ok(f); };
+      img.onload = function () {
+        URL.revokeObjectURL(u);
+        var s = Math.min(1, SISI / Math.max(img.naturalWidth, img.naturalHeight));
+        if (s === 1 && f.size <= 500 * 1024) return ok(f);                    // sudah kecil
+        var c = document.createElement('canvas');
+        c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        var jenis = f.type === 'image/png' ? 'image/webp' : 'image/jpeg';      // webp kekalkan latar lutsinar PNG
+        c.toBlob(function (b) {
+          if (!b || b.size >= f.size) return ok(f);
+          ok(new File([b], f.name.replace(/\.\w+$/, '') + (jenis === 'image/webp' ? '.webp' : '.jpg'), { type: jenis }));
+        }, jenis, 0.85);
+      };
+      img.src = u;
+    });
+  }
+
+  function jumlah() { var t = 0, n = 0; inputs.forEach(function (i) { Array.prototype.forEach.call(i.files, function (f) { t += f.size; n++; }); }); return { t: t, n: n }; }
+  function papar(siap) {
+    var j = jumlah();
+    if (!j.n) { info.textContent = ''; return; }
+    var lebih = j.t > HAD.post * 0.95;
+    info.className = 'text-xs mt-1 ' + (lebih ? 'text-rose-600 font-semibold' : 'text-slate-500');
+    info.textContent = j.n + ' gambar dipilih · ' + (j.t / MB).toFixed(1) + 'MB' + (siap ? ' selepas dikecilkan' : '')
+      + ' (had server ' + Math.round(HAD.post / MB) + 'MB sekali simpan)' + (lebih ? ' — terlalu besar, kurangkan gambar.' : '');
+  }
+
+  var sibuk = false;
+  inputs.forEach(function (input) {
+    input.addEventListener('change', function () {
+      if (!input.files.length) return papar();
+      sibuk = true; btn.disabled = true; info.className = 'text-xs mt-1 text-slate-500'; info.textContent = 'Mengecilkan gambar…';
+      Promise.all(Array.prototype.map.call(input.files, kecil)).then(function (fail) {
+        var dt = new DataTransfer();
+        fail.forEach(function (f) { dt.items.add(f); });
+        input.files = dt.files;
+        sibuk = false; btn.disabled = false; papar(true);
+      });
+    });
+  });
+
+  form.addEventListener('submit', function (ev) {
+    var j = jumlah(), besar = [];
+    inputs.forEach(function (i) { Array.prototype.forEach.call(i.files, function (f) { if (f.size > HAD.fail) besar.push(f.name); }); });
+    var masalah = sibuk ? 'Tunggu sebentar — gambar masih dikecilkan.'
+      : j.t > HAD.post * 0.95 ? 'Jumlah gambar ' + (j.t / MB).toFixed(1) + 'MB melebihi had server ' + Math.round(HAD.post / MB) + 'MB. Pilih kurang gambar, simpan, kemudian tambah lagi.'
+      : (inputs[1] && inputs[1].files.length > HAD.bil) ? 'Paling banyak ' + HAD.bil + ' gambar sekali simpan.'
+      : besar.length ? 'Gambar terlalu besar (had ' + Math.round(HAD.fail / MB) + 'MB): ' + besar.join(', ') : '';
+    if (masalah) { ev.preventDefault(); alert(masalah); }
   });
 })();
 </script>
