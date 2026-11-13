@@ -19,8 +19,9 @@ if (is_post()) {
   <?= csrf_field() ?>
   <div class="text-center"><div class="text-4xl">🌿</div><h1 class="text-xl font-bold mt-2">Admin Aura Saraf</h1></div>
   <?php if ($err): ?><p class="bg-rose-100 text-rose-800 text-sm rounded-lg px-3 py-2"><?= e($err) ?></p><?php endif; ?>
+  <?php foreach (flashes() as [$t, $m]): ?><p class="<?= $t === 'success' ? 'bg-emerald-50 text-emerald-900' : 'bg-rose-100 text-rose-800' ?> text-sm rounded-lg px-3 py-2"><?= e($m) ?></p><?php endforeach; ?>
   <label class="block text-sm font-semibold">Username<input name="username" required autofocus autocomplete="username" class="mt-1 w-full border rounded-lg px-3 py-2"></label>
-  <div><span class="block text-sm font-semibold mb-1">Kata laluan</span><?= pw_input('password', '', 'current-password') ?></div>
+  <div><span class="flex justify-between text-sm font-semibold mb-1">Kata laluan <a class="font-normal text-[#2f7d4a] hover:underline" href="<?= e(url('admin/forgot.php')) ?>">Lupa kata laluan?</a></span><?= pw_input('password', '', 'current-password') ?></div>
   <button class="w-full bg-[#173b2a] text-white font-semibold rounded-lg py-2.5 hover:bg-[#2f7d4a]">Log masuk</button>
 </form>
 <?php admin_scripts(); ?>

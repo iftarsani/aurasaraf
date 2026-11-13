@@ -65,6 +65,7 @@ function db(): PDO
 
 require APP_PATH . '/helpers.php';
 require APP_PATH . '/auth.php';
+require APP_PATH . '/mailer.php';
 require APP_PATH . '/orders.php';
 require APP_PATH . '/billplz.php';
 require APP_PATH . '/spx.php';

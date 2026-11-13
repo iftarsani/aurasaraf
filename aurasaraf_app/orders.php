@@ -170,22 +170,22 @@ function payment_log(?int $orderId, string $source, $payload): void
 }
 
 /**
- * Hantar e-mel teks biasa. Gagal hantar tidak menjejaskan pesanan — hanya
- * dicatat dalam error_log. Alamat disahkan dengan filter_var dan subjek/nama
- * dikod base64 supaya input pelanggan tidak boleh menyuntik header.
+ * Hantar e-mel teks biasa melalui SMTP (atau mail() jika SMTP tidak diset) —
+ * lihat mailer.php. Gagal hantar tidak menjejaskan pesanan — hanya dicatat
+ * dalam error_log. Alamat disahkan dengan filter_var dan subjek/nama dikod
+ * base64 supaya input pelanggan tidak boleh menyuntik header.
  */
 function send_mail(string $to, string $subject, string $body, string $replyTo = ''): bool
 {
     $to = trim($to);
     if ($to === '' || !filter_var($to, FILTER_VALIDATE_EMAIL)) return false;
-    $host = parse_url(url(), PHP_URL_HOST) ?: 'localhost';
-    $from = '=?UTF-8?B?' . base64_encode((string)setting('shop_name', 'Minyak Aura Saraf')) . '?=';
-    $headers = "From: {$from} <no-reply@{$host}>\r\nContent-Type: text/plain; charset=UTF-8\r\nMIME-Version: 1.0";
-    $replyTo = trim($replyTo);
-    if ($replyTo !== '' && filter_var($replyTo, FILTER_VALIDATE_EMAIL)) $headers .= "\r\nReply-To: {$replyTo}";
-    $ok = @mail($to, '=?UTF-8?B?' . base64_encode($subject) . '?=', $body, $headers);
-    if (!$ok) error_log('send_mail gagal ke ' . $to . ': ' . $subject);
-    return $ok;
+    try {
+        mail_deliver($to, $subject, $body, $replyTo);
+        return true;
+    } catch (Throwable $ex) {
+        error_log('send_mail gagal ke ' . $to . ': ' . $subject . ' — ' . $ex->getMessage());
+        return false;
+    }
 }
 
 /** E-mel ringkas kepada pemilik (jika notify_email ditetapkan). */

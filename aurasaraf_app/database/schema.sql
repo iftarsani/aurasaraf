@@ -75,6 +75,22 @@ CREATE TABLE IF NOT EXISTS login_attempts (
   KEY idx_user_time (username, attempted_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Lupa kata laluan admin. Setiap permintaan direkod (termasuk yang tiada akaun
+-- sepadan, admin_id NULL) untuk had kadar per IP. Hanya hash SHA-256 token disimpan;
+-- token mentah hanya wujud dalam pautan e-mel. Sekali guna, tamat 30 minit.
+CREATE TABLE IF NOT EXISTS admin_password_resets (
+  id          BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  admin_id    INT UNSIGNED NULL,
+  token_hash  CHAR(64)     NULL,
+  ip          VARCHAR(45)  NOT NULL DEFAULT '',
+  expires_at  DATETIME     NULL,
+  used_at     DATETIME     NULL,
+  created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_token (token_hash),
+  KEY idx_admin_time (admin_id, created_at),
+  KEY idx_ip_time (ip, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS products (
   id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   sku           VARCHAR(40)  NOT NULL UNIQUE,

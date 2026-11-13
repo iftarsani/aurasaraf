@@ -38,6 +38,31 @@ if (is_post()) {
         } catch (Throwable $ex) {
             flash('error', $ex->getMessage());
         }
+    } elseif (($_POST['action'] ?? '') === 'mail_test') {
+        // Hantar terus (bukan selepas respons) supaya sebab kegagalan SMTP dapat dipapar.
+        $ke = trim((string)($_POST['to'] ?? ''));
+        if (!admin_is_owner($admin)) {
+            flash('error', 'Hanya Pemilik atau Superadmin boleh menghantar e-mel ujian.');
+        } elseif (!filter_var($ke, FILTER_VALIDATE_EMAIL)) {
+            flash('error', 'Alamat e-mel ujian tidak sah.');
+        } else {
+            try {
+                mail_deliver($ke, 'E-mel ujian — ' . setting('shop_name', 'Minyak Aura Saraf'),
+                    "Ini e-mel ujian dari panel admin.
+
+Jika anda menerimanya, tetapan e-mel kedai berfungsi.
+
+"
+                  . 'Kaedah : ' . (smtp_enabled() ? 'SMTP ' . mail_cfg()['host'] . ':' . (int)mail_cfg()['port'] : 'mail() PHP') . "
+"
+                  . 'Masa   : ' . date('d/m/Y H:i:s') . "
+");
+                audit_log('setting.mail_test', 'Hantar e-mel ujian ke ' . $ke . '.');
+                flash('success', 'E-mel ujian dihantar ke ' . $ke . '. Semak peti masuk (dan folder Spam).');
+            } catch (Throwable $ex) {
+                flash('error', 'E-mel ujian gagal: ' . $ex->getMessage());
+            }
+        }
     } elseif (($_POST['action'] ?? '') === 'profile') {
         $nama  = mb_substr(trim((string)($_POST['name'] ?? '')), 0, 100);
         $emel  = mb_substr(trim((string)($_POST['email'] ?? '')), 0, 190);
@@ -197,6 +222,20 @@ admin_header('Tetapan', 'settings.php');
     <p class="text-slate-500">api_account, private_key, customer_code dan password disimpan dalam <code>aurasaraf_app/config.php</code>.</p>
     <p class="text-slate-500 break-all">URL tolak status (isi di konsol J&amp;T semasa mohon live): <code><?= e(url('jnt-webhook.php')) ?></code></p>
     <?php if (jnt_enabled()): ?><form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="jnt_verify"><button class="btn bg-slate-100">Uji sambungan J&amp;T</button></form><?php endif; ?>
+  </div>
+  <div class="bg-white rounded-xl border p-5 text-sm space-y-2">
+    <h2 class="font-semibold mb-1">E-mel (SMTP)</h2>
+    <?php $mc = mail_cfg(); [$fromE, $fromN] = mail_from(); ?>
+    <p>Kaedah: <b class="<?= smtp_enabled() ? 'text-emerald-700' : 'text-amber-700' ?>"><?= smtp_enabled() ? 'SMTP' : 'mail() PHP' ?></b>
+      <?php if (smtp_enabled()): ?> · <code><?= e($mc['host']) ?>:<?= (int)$mc['port'] ?></code> · <?= e(['ssl' => 'SSL', 'tls' => 'STARTTLS'][strtolower((string)$mc['secure'])] ?? 'tanpa enkripsi') ?><?php endif; ?></p>
+    <p>Pengirim: <b><?= e($fromN) ?></b> &lt;<?= e($fromE) ?>&gt;</p>
+    <?php if (!smtp_enabled()): ?><p class="text-xs bg-amber-50 text-amber-900 rounded p-2">mail() PHP kerap masuk Spam atau tidak sampai. Isi blok <code>mail</code> dalam config.php dengan akaun e-mel domain kedai.</p><?php endif; ?>
+    <p class="text-slate-500">Host, port, username dan kata laluan SMTP disimpan dalam <code>aurasaraf_app/config.php</code>. Digunakan untuk notifikasi pesanan, e-mel pembeli dan lupa kata laluan.</p>
+    <?php if (admin_is_owner($admin)): ?>
+    <form method="post" class="flex gap-2"><?= csrf_field() ?><input type="hidden" name="action" value="mail_test">
+      <input name="to" type="email" required class="inp" value="<?= e($admin['email'] ?: ($s['notify_email'] ?? '')) ?>" placeholder="e-mel penerima ujian">
+      <button class="btn bg-slate-100 shrink-0">Hantar ujian</button></form>
+    <?php endif; ?>
   </div>
   <div class="bg-white rounded-xl border p-5 text-sm space-y-1">
     <h2 class="font-semibold mb-1">Kos pos di checkout</h2>

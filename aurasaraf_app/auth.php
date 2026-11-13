@@ -191,3 +191,107 @@ function admin_logout(): void
     }
     session_destroy();
 }
+
+/* ---------- Lupa kata laluan (pautan e-mel) ---------- */
+const RESET_TTL_MIN    = 30;  // tempoh sah pautan
+const RESET_WINDOW_MIN = 15;  // tetingkap had kadar
+const RESET_IP_MAX     = 5;   // permintaan per IP dalam tetingkap
+const RESET_ADMIN_MAX  = 3;   // e-mel per akaun dalam tetingkap
+
+/**
+ * Permintaan lupa kata laluan dengan username ATAU e-mel. Pulangkan senarai
+ * e-mel untuk dihantar ([[to, subject, body], ...]) — kosong jika tiada akaun,
+ * akaun tiada e-mel, atau had dicapai. Pemanggil mesti memaparkan mesej yang SAMA
+ * dalam semua keadaan dan menghantar melalui mail_after_response(), supaya
+ * kewujudan akaun tidak bocor melalui teks atau masa respons.
+ */
+function admin_reset_request(string $ident): array
+{
+    $ident = mb_substr(trim($ident), 0, 190);
+    if ($ident === '') return [];
+    $ip = client_ip();
+    $st = db()->prepare('SELECT COUNT(*) FROM admin_password_resets WHERE ip = ? AND created_at > NOW() - INTERVAL ' . RESET_WINDOW_MIN . ' MINUTE');
+    $st->execute([$ip]);
+    if ((int)$st->fetchColumn() >= RESET_IP_MAX) return [];
+
+    $st = db()->prepare("SELECT id, username, name, email FROM admins WHERE username = ? OR (email <> '' AND email = ?) LIMIT 5");
+    $st->execute([$ident, $ident]);
+    $akaun = $st->fetchAll();
+    $rekod = db()->prepare('INSERT INTO admin_password_resets (admin_id, token_hash, ip, expires_at)
+                            VALUES (?, ?, ?, NOW() + INTERVAL ' . RESET_TTL_MIN . ' MINUTE)');
+    // Tiada akaun: tetap direkod supaya had per IP terpakai.
+    if (!$akaun) { $rekod->execute([null, null, $ip]); return []; }
+
+    $shop = (string)setting('shop_name', 'Minyak Aura Saraf');
+    $jobs = [];
+    foreach ($akaun as $a) {
+        $who = ['id' => $a['id'], 'username' => $a['username']];
+        if (!filter_var($a['email'], FILTER_VALIDATE_EMAIL)) {
+            $rekod->execute([$a['id'], null, $ip]);
+            audit_log('auth.reset_request', 'Minta reset kata laluan — akaun tiada e-mel, tiada pautan dihantar.', 'admin', $a['id'], $who);
+            continue;
+        }
+        $st = db()->prepare('SELECT COUNT(*) FROM admin_password_resets WHERE admin_id = ? AND token_hash IS NOT NULL
+                               AND created_at > NOW() - INTERVAL ' . RESET_WINDOW_MIN . ' MINUTE');
+        $st->execute([$a['id']]);
+        if ((int)$st->fetchColumn() >= RESET_ADMIN_MAX) continue;
+
+        // Pautan baharu membatalkan pautan lama yang belum digunakan.
+        db()->prepare('UPDATE admin_password_resets SET used_at = NOW() WHERE admin_id = ? AND used_at IS NULL AND token_hash IS NOT NULL')
+            ->execute([$a['id']]);
+        $token = bin2hex(random_bytes(32));
+        $rekod->execute([$a['id'], hash('sha256', $token), $ip]);
+        audit_log('auth.reset_request', 'Minta pautan reset kata laluan melalui e-mel.', 'admin', $a['id'], $who);
+
+        $nama = trim((string)$a['name']) !== '' ? $a['name'] : $a['username'];
+        $jobs[] = [$a['email'], 'Tetapkan semula kata laluan admin — ' . $shop,
+            "Salam {$nama},\n\n"
+          . "Kami menerima permintaan untuk menetapkan semula kata laluan akaun admin \"{$a['username']}\" di {$shop}.\n\n"
+          . "Tetapkan kata laluan baharu melalui pautan ini (sah " . RESET_TTL_MIN . " minit, sekali guna):\n"
+          . url('admin/reset.php?token=' . $token) . "\n\n"
+          . "Jika anda tidak membuat permintaan ini, abaikan e-mel ini — kata laluan anda tidak berubah.\n\n"
+          . "Permintaan dari IP: {$ip}\n{$shop}\n"];
+    }
+    return $jobs;
+}
+
+/** Akaun bagi token reset yang masih sah, atau null. */
+function admin_reset_lookup(string $token): ?array
+{
+    if (!preg_match('/^[a-f0-9]{64}$/', $token)) return null;
+    $st = db()->prepare('SELECT a.id, a.username, a.name, a.email FROM admin_password_resets r JOIN admins a ON a.id = r.admin_id
+                          WHERE r.token_hash = ? AND r.used_at IS NULL AND r.expires_at > NOW()');
+    $st->execute([hash('sha256', $token)]);
+    return $st->fetch() ?: null;
+}
+
+/**
+ * Tetapkan kata laluan baharu dengan token (sekali guna, dalam transaksi).
+ * Pulangkan akaun yang ditukar, atau null jika token tidak sah/tamat/sudah digunakan.
+ * Panjang kata laluan disemak oleh pemanggil.
+ */
+function admin_reset_complete(string $token, string $password): ?array
+{
+    if (!preg_match('/^[a-f0-9]{64}$/', $token)) return null;
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $st = $pdo->prepare('SELECT a.id, a.username, a.name, a.email FROM admin_password_resets r JOIN admins a ON a.id = r.admin_id
+                              WHERE r.token_hash = ? AND r.used_at IS NULL AND r.expires_at > NOW() FOR UPDATE');
+        $st->execute([hash('sha256', $token)]);
+        $a = $st->fetch();
+        if (!$a) { $pdo->rollBack(); return null; }
+        $pdo->prepare('UPDATE admins SET password_hash = ?, must_change_password = 0 WHERE id = ?')
+            ->execute([password_hash($password, PASSWORD_DEFAULT), $a['id']]);
+        $pdo->prepare('UPDATE admin_password_resets SET used_at = NOW() WHERE admin_id = ? AND used_at IS NULL AND token_hash IS NOT NULL')
+            ->execute([$a['id']]);
+        // Buang sekatan kadar supaya pemiliknya boleh terus log masuk.
+        $pdo->prepare('DELETE FROM login_attempts WHERE username = ?')->execute([$a['username']]);
+        $pdo->commit();
+    } catch (Throwable $ex) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $ex;
+    }
+    audit_log('auth.reset_done', 'Tetapkan kata laluan baharu melalui pautan e-mel.', 'admin', $a['id'], ['id' => $a['id'], 'username' => $a['username']]);
+    return $a;
+}

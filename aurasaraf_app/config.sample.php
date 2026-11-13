@@ -47,6 +47,19 @@ return [
         'password'      => '',
     ],
 
+    // E-mel keluar (notifikasi pesanan, e-mel pembeli, lupa kata laluan admin).
+    // Kosongkan host untuk guna mail() PHP (kerap masuk Spam). Di cPanel: Email Accounts ->
+    // Connect Devices -> "Secure SSL/TLS Settings" memberi host dan port.
+    'mail' => [
+        'host'       => '',     // cth. mail.domainanda.com.my
+        'port'       => 465,    // 465 = SSL, 587 = STARTTLS
+        'secure'     => 'ssl',  // 'ssl' (465), 'tls' (587) atau '' (tanpa enkripsi, port 25)
+        'user'       => '',     // alamat e-mel penuh, cth. noreply@domainanda.com.my
+        'pass'       => '',     // kata laluan akaun e-mel itu
+        'from_email' => '',     // kosong = sama dengan user
+        'from_name'  => '',     // kosong = nama kedai dalam Tetapan
+    ],
+
     'timezone' => 'Asia/Kuala_Lumpur',
     'debug'    => false, // true hanya semasa development
 ];
