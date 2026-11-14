@@ -41,6 +41,81 @@ function order_invoice_url(array $o): string
     return url('invoice.php?no=' . rawurlencode($o['order_no']) . '&t=' . rawurlencode($o['access_token']));
 }
 
+/* ---------- Semak pesanan oleh pembeli (semak.php) ---------- */
+const LOOKUP_IP_MAX  = 8;   // cubaan gagal bagi satu IP dalam 15 minit
+const LOOKUP_KEY_MAX = 10;  // cubaan gagal bagi satu no. pesanan / satu no. telefon dalam 1 jam
+
+/** Jadual had kadar semakan. Juga ada dalam schema.sql; dicipta di sini jika belum wujud. */
+function order_lookup_table(): void
+{
+    db()->exec("CREATE TABLE IF NOT EXISTS order_lookups (
+        id         BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        ip         VARCHAR(45) NOT NULL,
+        order_no   VARCHAR(20) NOT NULL,
+        phone_hash CHAR(64)    NOT NULL,
+        success    TINYINT(1)  NOT NULL DEFAULT 0,
+        created_at DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        KEY idx_ip_time (ip, created_at),
+        KEY idx_no_time (order_no, created_at),
+        KEY idx_phone_time (phone_hash, created_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+}
+
+/** Terlalu banyak cubaan gagal dari IP ini, atau terhadap no. pesanan / no. telefon ini. */
+function order_lookup_blocked(string $ip, string $no, string $phoneHash): bool
+{
+    $sql = 'SELECT
+        (SELECT COUNT(*) FROM order_lookups WHERE ip = ? AND success = 0 AND created_at > (NOW() - INTERVAL 15 MINUTE)),
+        (SELECT COUNT(*) FROM order_lookups WHERE order_no = ? AND success = 0 AND created_at > (NOW() - INTERVAL 1 HOUR)),
+        (SELECT COUNT(*) FROM order_lookups WHERE phone_hash = ? AND success = 0 AND created_at > (NOW() - INTERVAL 1 HOUR))';
+    try {
+        $st = db()->prepare($sql);
+        $st->execute([$ip, $no, $phoneHash]);
+    } catch (PDOException $ex) {
+        if ($ex->getCode() !== '42S02') throw $ex;   // 42S02 = jadual belum wujud
+        order_lookup_table();
+        $st = db()->prepare($sql);
+        $st->execute([$ip, $no, $phoneHash]);
+    }
+    $c = $st->fetch(PDO::FETCH_NUM);
+    return (int)$c[0] >= LOOKUP_IP_MAX || (int)$c[1] >= LOOKUP_KEY_MAX || (int)$c[2] >= LOOKUP_KEY_MAX;
+}
+
+/**
+ * Pembeli yang hilang pautan pesanan: cari dengan no. pesanan + no. telefon yang
+ * diguna semasa memesan. Pulang [pesanan, ''] atau [null, mesej ralat].
+ *
+ * Kedua-duanya mesti padan dan mesej gagal adalah sama bagi "no. pesanan tiada"
+ * dan "telefon tidak padan", supaya borang ini tidak boleh diguna untuk meneka
+ * no. pesanan yang wujud. Setiap cubaan direkod dalam order_lookups (telefon
+ * disimpan sebagai hash sahaja) untuk had kadar. Jika rekod itu gagal ditulis,
+ * semakan ditolak — had kadar tidak boleh dipintas dengan merosakkan jadual.
+ */
+function order_lookup(string $orderNo, string $phone): array
+{
+    $no  = strtoupper((string)preg_replace('/[^A-Za-z0-9]/', '', $orderNo));
+    $tel = norm_phone($phone);
+    if (strlen($no) < 6 || strlen($no) > 20 || strlen($tel) < 10 || strlen($tel) > 15) {
+        return [null, 'Sila isi nombor pesanan dan nombor telefon yang lengkap.'];
+    }
+    $ip   = client_ip();
+    $hash = hash('sha256', $tel);
+    try {
+        if (order_lookup_blocked($ip, $no, $hash)) {
+            return [null, 'Terlalu banyak cubaan. Sila cuba lagi kemudian atau hubungi kami melalui WhatsApp.'];
+        }
+        $o  = order_find_by_no($no);
+        $ok = $o !== null && hash_equals(norm_phone((string)$o['phone']), $tel);
+        db()->prepare('INSERT INTO order_lookups (ip, order_no, phone_hash, success) VALUES (?, ?, ?, ?)')
+            ->execute([$ip, $no, $hash, $ok ? 1 : 0]);
+        if (random_int(1, 50) === 1) db()->exec('DELETE FROM order_lookups WHERE created_at < (NOW() - INTERVAL 7 DAY)');
+    } catch (Throwable $ex) {
+        error_log('order_lookup: ' . $ex->getMessage());
+        return [null, 'Semakan tidak tersedia buat masa ini. Sila hubungi kami melalui WhatsApp.'];
+    }
+    return $ok ? [$o, ''] : [null, 'Pesanan tidak dijumpai. Semak semula nombor pesanan dan nombor telefon yang anda guna semasa memesan.'];
+}
+
 /**
  * Ubah stok + rekod pergerakan. MESTI dipanggil di dalam transaction.
  * $delta positif = masuk, negatif = keluar.

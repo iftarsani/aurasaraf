@@ -288,6 +288,21 @@ SET @s = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA 
   "ALTER TABLE shipping_quotes ADD COLUMN courier VARCHAR(8) NOT NULL DEFAULT 'spx' FIRST, DROP PRIMARY KEY, ADD PRIMARY KEY (courier, postcode, grams)", 'DO 0');
 PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
 
+-- Cubaan "Semak pesanan" oleh pembeli (semak.php) untuk had kadar per IP, per
+-- no. pesanan dan per no. telefon. Telefon disimpan sebagai hash SHA-256 sahaja.
+-- order_lookup_table() dalam orders.php mencipta jadual yang sama jika belum wujud.
+CREATE TABLE IF NOT EXISTS order_lookups (
+  id         BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  ip         VARCHAR(45) NOT NULL,
+  order_no   VARCHAR(20) NOT NULL,
+  phone_hash CHAR(64)    NOT NULL,
+  success    TINYINT(1)  NOT NULL DEFAULT 0,
+  created_at DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_ip_time (ip, created_at),
+  KEY idx_no_time (order_no, created_at),
+  KEY idx_phone_time (phone_hash, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Testimoni pelanggan: gambar yang dimuat naik atau video YouTube.
 -- PENTING: bahagian ini hanya dipaparkan di storefront apabila setting kkliu_no
 -- diisi. Iklan produk tradisional yang membawa testimoni memerlukan kelulusan

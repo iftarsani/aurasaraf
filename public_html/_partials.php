@@ -48,6 +48,7 @@ function page_foot(): void
       <?php endif; ?>
     </div>
     <div>
+      <a class="foot-link" href="<?= e(url('semak.php')) ?>">Semak pesanan</a>
       <?php if ($wa): ?><a class="foot-link" href="<?= e(wa_link($wa, 'Salam, saya nak tanya pasal Minyak Aura Saraf')) ?>" target="_blank" rel="noopener">WhatsApp <?= e($wa) ?></a><?php endif; ?>
       <?php if (setting('whatsapp2')): ?><a class="foot-link" href="<?= e(wa_link(setting('whatsapp2'))) ?>" target="_blank" rel="noopener">WhatsApp <?= e(setting('whatsapp2')) ?></a><?php endif; ?>
     </div>

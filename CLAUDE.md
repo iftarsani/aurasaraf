@@ -64,6 +64,8 @@ These carry the correctness and security weight of the app — changes near them
 
 **Every POST is CSRF-checked** with `csrf_check()` against the session token, and every form embeds `csrf_field()`. The only exception is the gateway callback. Customer order pages are authorised by a per-order `access_token` compared with `hash_equals()` — there are no customer accounts.
 
+**Order lookup** (`semak.php` → `order_lookup()` in orders.php) is the only way to reach an order without its token: the order number *and* the phone used at checkout (compared after `norm_phone()`) must both match, then the buyer is redirected to `order_public_url()`. The failure message is identical for "no such order" and "wrong phone". Every attempt is recorded in `order_lookups` (phone as SHA-256 only) and failures are capped per IP (8 / 15 min) and per order number or phone (10 / hour); if the attempt cannot be recorded the lookup is refused. The table is in `schema.sql` and is also created on first use, so the live DB needs no manual step. Never loosen this to phone-only or postcode lookups — the status page shows the buyer's name and address.
+
 **Escape on output** with `e()`; the codebase renders HTML inline, so any echoed variable needs it.
 
 Admin login (`admin_login()`) rate-limits via the `login_attempts` table (5 failures per 15 minutes, keyed on IP *or* username), always runs `password_verify` against a dummy hash to keep timing flat, regenerates the session ID on success, and rehashes when `password_needs_rehash()`. Checkout has its own defences: a `website` honeypot field and a 5-orders-per-10-minutes-per-IP cap.

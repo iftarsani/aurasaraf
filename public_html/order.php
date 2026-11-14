@@ -6,7 +6,7 @@ $o = order_find_by_no((string)($_GET['no'] ?? ''));
 if (!$o || !hash_equals($o['access_token'], (string)($_GET['t'] ?? ''))) {
     http_response_code(404);
     page_head('Pesanan tidak dijumpai');
-    echo '<main class="wrap narrow sec"><h2>Pesanan tidak dijumpai</h2><p class="lead">Pautan tidak sah atau telah tamat.</p><p><a class="btn" href="' . e(url()) . '">Kembali ke kedai</a></p></main>';
+    echo '<main class="wrap narrow sec"><h2>Pesanan tidak dijumpai</h2><p class="lead">Pautan tidak sah atau telah tamat.</p><p><a class="btn" href="' . e(url('semak.php')) . '">Semak pesanan</a> <a class="btn" href="' . e(url()) . '">Kembali ke kedai</a></p></main>';
     page_foot(); exit;
 }
 // Pelanggan kembali sebelum callback sampai: semak terus dengan Billplz
@@ -80,7 +80,7 @@ page_head('Pesanan ' . $o['order_no']);
     </dl>
     <p><a class="btn" target="_blank" href="<?= e(order_invoice_url($o)) ?>">🧾 <?= in_array($o['status'], ['paid', 'shipped', 'completed'], true) ? 'Resit rasmi' : 'Invois' ?> (boleh cetak / simpan PDF)</a></p>
     <?php if ($wa): ?><p><a class="btn btn-wa" target="_blank" rel="noopener" href="<?= e(wa_link($wa, $msg)) ?>">WhatsApp kami</a></p><?php endif; ?>
-    <p class="muted">Simpan pautan halaman ini untuk semak status dan nombor tracking.</p>
+    <p class="muted">Simpan pautan halaman ini untuk semak status dan nombor tracking. Jika pautan hilang, guna <a href="<?= e(url('semak.php')) ?>">Semak pesanan</a> dengan nombor pesanan <?= e($o['order_no']) ?> dan nombor telefon anda.</p>
   </div>
 </main>
 <script>
