@@ -188,6 +188,7 @@ function socials(): array
         'social_facebook'  => ['Facebook',  ['facebook.com', 'fb.com', 'fb.me']],
         'social_instagram' => ['Instagram', ['instagram.com']],
         'social_tiktok'    => ['TikTok',    ['tiktok.com']],
+        'social_threads'   => ['Threads',   ['threads.net', 'threads.com']],
     ];
 }
 

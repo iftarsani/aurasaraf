@@ -327,7 +327,7 @@ INSERT IGNORE INTO settings (skey, svalue) VALUES
  ('shop_address',''), ('shop_email',''),
  ('ship_sm','8'), ('ship_ss','12'), ('free_min','0'),
  ('bank_name',''), ('bank_acc',''), ('bank_holder',''), ('qr_image',''),
- ('ssm_no',''), ('mal_no',''), ('kkliu_no',''),
+ ('ssm_no',''), ('not_no',''), ('mal_no',''), ('kkliu_no',''),
  -- '1' = papar bahagian testimoni di storefront. Lalai MATI secara sengaja.
  ('testimonials_show',''),
  -- SPX: alamat pengirim, 2 = drop-off (1 = pickup), kadar SPX di checkout MATI secara lalai.
