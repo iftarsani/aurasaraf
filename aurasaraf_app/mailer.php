@@ -147,7 +147,7 @@ function smtp_send(string $from, string $to, string $data): void
 /**
  * Hantar beberapa e-mel SELEPAS respons dihantar ke pelayar, supaya masa
  * respons tidak mendedahkan sama ada e-mel benar-benar dihantar (cth. lupa
- * kata laluan) dan pengguna tidak menunggu SMTP. $jobs = [[to, subject, body], ...].
+ * kata laluan) dan pengguna tidak menunggu SMTP. $jobs = [[to, subject, body, replyTo?], ...].
  */
 function mail_after_response(array $jobs): void
 {
@@ -156,9 +156,11 @@ function mail_after_response(array $jobs): void
     if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
     if (function_exists('fastcgi_finish_request')) {
         fastcgi_finish_request();
+    } elseif (function_exists('litespeed_finish_request')) {
+        litespeed_finish_request();
     } else {
         while (ob_get_level() > 0) ob_end_flush();
         flush();
     }
-    foreach ($jobs as [$to, $subject, $body]) send_mail($to, $subject, $body);
+    foreach ($jobs as $j) send_mail((string)$j[0], $j[1], $j[2], $j[3] ?? '');
 }

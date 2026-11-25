@@ -37,6 +37,16 @@ page_top();
     <p class="eyebrow">Status pesanan</p>
     <h2 class="mono"><?= e($o['order_no']) ?></h2>
     <span class="badge <?= $cls ?>"><?= e(status_label($o['status'])) ?></span>
+    <?php
+    // Garis progress: pesanan batal hanya tunjuk lencana di atas.
+    $aras = ['new' => 0, 'pending_payment' => 0, 'paid' => 1, 'shipped' => 2, 'completed' => 3][$o['status']] ?? null;
+    if ($aras !== null): ?>
+    <ol class="langkah" aria-label="Progress pesanan">
+      <?php foreach ([['Diterima', $o['created_at']], ['Dibayar', $o['paid_at']], ['Dipos', null], ['Selesai', null]] as $i => [$nama, $masa]): ?>
+      <li class="<?= $i <= $aras ? 'siap' : '' ?>"<?= $i === $aras ? ' aria-current="step"' : '' ?>><b><?= $nama ?></b><?php if ($masa && $i <= $aras): ?><small><?= e(date('d/m', strtotime($masa))) ?><br><?= e(date('g:i A', strtotime($masa))) ?></small><?php endif; ?></li>
+      <?php endforeach; ?>
+    </ol>
+    <?php endif; ?>
 
     <?php if ($o['status'] === 'pending_payment' && $o['bill_code']): ?>
       <div class="notice"><p>Bayaran FPX belum diterima. Jika anda sudah bayar, muat semula halaman ini dalam seminit.</p></div>

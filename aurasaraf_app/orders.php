@@ -269,6 +269,49 @@ function notify_owner(string $subject, string $body): void
     send_mail((string)setting('notify_email'), $subject, $body);
 }
 
+/** Senarai item pesanan sebagai teks untuk e-mel. */
+function order_items_text(int $orderId): string
+{
+    $t = '';
+    foreach (order_items($orderId) as $it) $t .= "  - {$it['name']} x {$it['qty']} = " . money($it['line_total']) . "\n";
+    return $t;
+}
+
+/**
+ * E-mel pembeli sebaik pesanan dibuat, sebagai [to, subject, body, replyTo] untuk
+ * mail_after_response(); null jika pesanan tiada e-mel.
+ *
+ * Alamat e-mel di sini belum disahkan milik pembeli, jadi teks yang ditaip pembeli
+ * (nama, alamat, nota) SENGAJA tidak dimasukkan — jika tidak, borang pesanan boleh
+ * digunakan untuk menghantar mesej orang lain dari domain kedai.
+ */
+function order_new_mail(array $o): ?array
+{
+    if (trim((string)$o['email']) === '') return null;
+    $shop = (string)setting('shop_name', 'Minyak Aura Saraf');
+    $wa   = trim((string)setting('whatsapp'));
+
+    if ($o['payment_method'] === 'fpx')          $next = 'Jika bayaran FPX belum selesai, buka pautan di bawah dan tekan "Bayar sekarang".';
+    elseif ($o['payment_method'] === 'transfer') $next = 'Resit anda akan kami semak. Anda akan menerima e-mel sebaik sahaja bayaran disahkan.';
+    else                                         $next = 'Sila hubungi kami di WhatsApp' . ($wa !== '' ? " ({$wa})" : '') . ' untuk urusan bayaran.';
+
+    $body = "Salam,\n\n"
+          . "Terima kasih! Pesanan anda di {$shop} telah kami terima.\n\n"
+          . "No. pesanan : {$o['order_no']}\n"
+          . "Cara bayaran: " . pay_label($o['payment_method']) . "\n\n"
+          . "Item:\n" . order_items_text((int)$o['id']) . "\n"
+          . "Subtotal     : " . money($o['subtotal']) . "\n"
+          . "Penghantaran : " . money($o['shipping']) . "\n"
+          . "Jumlah       : " . money($o['total']) . "\n\n"
+          . $next . "\n\n"
+          . "Semak progress pesanan:\n" . order_public_url($o) . "\n\n"
+          . "Simpan e-mel ini. Pautan hilang? Buka " . url('semak.php') . " dan isi nombor pesanan serta nombor telefon anda.\n\n"
+          . "Jika anda tidak membuat pesanan ini, abaikan e-mel ini.\n\n"
+          . "Terima kasih,\n{$shop}\n";
+
+    return [(string)$o['email'], "Pesanan diterima — {$o['order_no']}", $body, (string)setting('shop_email')];
+}
+
 /**
  * E-mel pengesahan kepada pembeli apabila bayaran diterima. Dipanggil oleh
  * order_mark_paid() hanya pada peralihan pertama ke 'paid', jadi pembeli
@@ -279,10 +322,7 @@ function notify_customer_paid(array $o): void
 {
     if (trim((string)$o['email']) === '') return;
 
-    $lines = '';
-    foreach (order_items((int)$o['id']) as $it) {
-        $lines .= "  - {$it['name']} x {$it['qty']} = " . money($it['line_total']) . "\n";
-    }
+    $lines = order_items_text((int)$o['id']);
     $shop = (string)setting('shop_name', 'Minyak Aura Saraf');
     $wa   = trim((string)setting('whatsapp'));
 

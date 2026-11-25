@@ -101,19 +101,28 @@ try {
 }
 
 $order = order_find($orderId);
-notify_owner('Pesanan baharu: ' . $orderNo,
-    "Pesanan {$orderNo}\n{$name} ({$phone})\nJumlah: " . money($total) . "\nBayaran: " . pay_label($method) . "\n\n" . url('admin/order.php?id=' . $orderId));
+// E-mel pemilik dan pembeli dihantar selepas pelayar dialihkan, supaya SMTP yang
+// perlahan tidak menahan pembeli di borang.
+$jobs = array_values(array_filter([
+    [(string)setting('notify_email'), 'Pesanan baharu: ' . $orderNo,
+        "Pesanan {$orderNo}\n{$name} ({$phone})\n\n" . order_items_text($orderId) . "\nJumlah: " . money($total) . "\nBayaran: " . pay_label($method)
+        . "\n\nUrus pesanan:\n" . url('admin/order.php?id=' . $orderId)],
+    order_new_mail($order),
+]));
+$ke = order_public_url($order);
 
 if ($method === 'fpx') {
     try {
         $bill = bp_create_bill($order);
         $pdo->prepare('UPDATE orders SET bill_code = ? WHERE id = ?')->execute([$bill, $orderId]);
         payment_log($orderId, 'createBill', ['BillCode' => $bill]);
-        redirect(bp_pay_url($bill));
+        $ke = bp_pay_url($bill);
     } catch (Throwable $ex) {
         error_log('Billplz: ' . $ex->getMessage());
         payment_log($orderId, 'createBill:error', $ex->getMessage());
         flash('error', 'Gerbang bayaran FPX tidak dapat dihubungi. Pesanan anda telah direkodkan; sila hubungi kami melalui WhatsApp untuk bayaran.');
     }
 }
-redirect(order_public_url($order));
+header('Location: ' . $ke);
+mail_after_response($jobs);
+exit;
