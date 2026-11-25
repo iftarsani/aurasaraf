@@ -26,7 +26,7 @@ if (is_post()) {
 $hantar = isset($_GET['hantar']);
 ?><!doctype html><html lang="ms"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow">
 <title>Lupa kata laluan</title><script src="https://cdn.tailwindcss.com"></script></head>
-<body class="min-h-screen grid place-items-center bg-[#173b2a] p-4">
+<body class="min-h-screen grid place-items-center bg-[#5c1424] p-4">
 <form method="post" class="bg-white rounded-2xl shadow-xl p-8 w-full max-w-sm space-y-4">
   <?= csrf_field() ?>
   <div class="text-center"><div class="text-4xl">🔑</div><h1 class="text-xl font-bold mt-2">Lupa kata laluan</h1></div>
@@ -37,8 +37,8 @@ $hantar = isset($_GET['hantar']);
     <p class="text-sm text-slate-600">Masukkan username atau e-mel akaun admin anda. Kami akan menghantar pautan untuk menetapkan kata laluan baharu.</p>
   <?php endif; ?>
   <label class="block text-sm font-semibold">Username atau e-mel<input name="ident" required autofocus maxlength="190" autocomplete="username" class="mt-1 w-full border rounded-lg px-3 py-2"></label>
-  <button class="w-full bg-[#173b2a] text-white font-semibold rounded-lg py-2.5 hover:bg-[#2f7d4a]"><?= $hantar ? 'Hantar semula' : 'Hantar pautan' ?></button>
+  <button class="w-full bg-[#5c1424] text-white font-semibold rounded-lg py-2.5 hover:bg-[#7a1b30]"><?= $hantar ? 'Hantar semula' : 'Hantar pautan' ?></button>
   <p class="text-xs text-slate-500">Akaun tiada e-mel? Minta Pemilik atau Superadmin reset kata laluan anda di halaman <b>Admin &amp; staf</b>.</p>
-  <p class="text-center text-sm"><a class="text-[#2f7d4a] font-semibold hover:underline" href="<?= e(url('admin/login.php')) ?>">‹ Kembali ke log masuk</a></p>
+  <p class="text-center text-sm"><a class="text-[#9d1a2f] font-semibold hover:underline" href="<?= e(url('admin/login.php')) ?>">‹ Kembali ke log masuk</a></p>
 </form>
 </body></html>

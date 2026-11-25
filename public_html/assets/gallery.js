@@ -1,4 +1,4 @@
-// Slide gambar produk (halaman produk) dan gambar hero yang bertukar sendiri (laman utama).
+// Slide gambar produk (halaman produk) dan jalur galeri (laman utama).
 (function () {
   var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -51,20 +51,5 @@
     b.addEventListener('click', function () {
       if (strip) strip.scrollBy({ left: +b.dataset.strip * strip.clientWidth * 0.8, behavior: 'smooth' });
     });
-  });
-
-  // Laman utama: gambar hero bertukar dengan fade setiap 4 saat; titik di bawah ikut.
-  if (still) return;
-  [].forEach.call(document.querySelectorAll('[data-fade]'), function (box) {
-    var imgs = box.querySelectorAll('img'), cur = 0;
-    var dots = box.parentNode.querySelectorAll('.hero-dots i');
-    setInterval(function () {
-      if (document.hidden) return;
-      imgs[cur].classList.remove('on');
-      if (dots[cur]) dots[cur].classList.remove('on');
-      cur = (cur + 1) % imgs.length;
-      imgs[cur].classList.add('on');
-      if (dots[cur]) dots[cur].classList.add('on');
-    }, 4000);
   });
 })();

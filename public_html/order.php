@@ -29,8 +29,8 @@ $cls   = in_array($o['status'], ['paid', 'shipped', 'completed'], true) ? 'ok' :
 $msg   = "Salam, saya {$o['customer_name']}. No. pesanan {$o['order_no']}, jumlah " . money($o['total']) . '.';
 
 page_head('Pesanan ' . $o['order_no']);
+page_top();
 ?>
-<header class="top"><div class="wrap top-in"><a class="logo" href="<?= e(url()) ?>"><img src="<?= e(asset('assets/logo-header.png')) ?>" alt="<?= e(setting('shop_name', 'Minyak Aura Saraf')) ?>" width="429" height="120"></a></div></header>
 <main class="wrap narrow">
   <?php foreach (flashes() as [$t, $m]): ?><div class="<?= $t === 'error' ? 'alert' : 'notice' ?>"><p><?= e($m) ?></p></div><?php endforeach; ?>
   <div class="status-card">
@@ -78,7 +78,7 @@ page_head('Pesanan ' . $o['order_no']);
       <dt>Bayaran</dt><dd><?= e(pay_label($o['payment_method'])) ?></dd>
       <dt>Tarikh</dt><dd><?= e(date('d/m/Y g:i A', strtotime($o['created_at']))) ?></dd>
     </dl>
-    <p><a class="btn" target="_blank" href="<?= e(order_invoice_url($o)) ?>">🧾 <?= in_array($o['status'], ['paid', 'shipped', 'completed'], true) ? 'Resit rasmi' : 'Invois' ?> (boleh cetak / simpan PDF)</a></p>
+    <p><a class="btn" target="_blank" href="<?= e(order_invoice_url($o)) ?>"><?= in_array($o['status'], ['paid', 'shipped', 'completed'], true) ? 'Resit rasmi' : 'Invois' ?> (boleh cetak / simpan PDF)</a></p>
     <?php if ($wa): ?><p><a class="btn btn-wa" target="_blank" rel="noopener" href="<?= e(wa_link($wa, $msg)) ?>">WhatsApp kami</a></p><?php endif; ?>
     <p class="muted">Simpan pautan halaman ini untuk semak status dan nombor tracking. Jika pautan hilang, guna <a href="<?= e(url('semak.php')) ?>">Semak pesanan</a> dengan nombor pesanan <?= e($o['order_no']) ?> dan nombor telefon anda.</p>
   </div>

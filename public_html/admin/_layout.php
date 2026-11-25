@@ -40,17 +40,17 @@ function admin_header(string $title, string $active = ''): void
     $badge = ['orders.php' => (int)($kira['new'] ?? 0), 'shipping.php' => (int)($kira['paid'] ?? 0)];
     $nama = admin_name(); ?>
 <!doctype html><html lang="ms"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex,nofollow"><title><?= e($title) ?> · Admin Aura Saraf</title>
+<meta name="robots" content="noindex,nofollow"><link rel="icon" type="image/png" href="<?= e(asset('assets/ikon.png')) ?>"><title><?= e($title) ?> · Admin Aura Saraf</title>
 <script src="https://cdn.tailwindcss.com"></script>
-<script>tailwind.config={theme:{extend:{colors:{brand:{DEFAULT:'#173b2a',leaf:'#2f7d4a',gold:'#b4841a',cream:'#f7f1e3'}}}}}</script>
-<style>.inp{width:100%;border:1px solid #d6d3c4;border-radius:.6rem;padding:.55rem .75rem;background:#fff}.inp:focus{outline:2px solid #2f7d4a55;border-color:#2f7d4a}
+<script>tailwind.config={theme:{extend:{colors:{brand:{DEFAULT:'#5c1424',leaf:'#9d1a2f',gold:'#a8741a',cream:'#fbf3e4'}}}}}</script>
+<style>.inp{width:100%;border:1px solid #d6d3c4;border-radius:.6rem;padding:.55rem .75rem;background:#fff}.inp:focus{outline:2px solid #9d1a2f44;border-color:#9d1a2f}
 .btn{display:inline-flex;align-items:center;gap:.4rem;border-radius:.6rem;padding:.55rem 1rem;font-weight:600;font-size:.9rem}.lbl{display:block;font-size:.8rem;font-weight:600;color:#4b5563;margin-bottom:.25rem}
 #sidebar{transition:transform .2s ease}body.nav-open #sidebar{transform:translateX(0)}body.nav-open #navShade{display:block}</style>
 </head><body class="bg-brand-cream text-slate-800 min-h-screen">
 
 <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 w-64 bg-brand text-white flex flex-col -translate-x-full lg:translate-x-0">
   <a href="<?= e(url('admin/index.php')) ?>" class="flex items-center gap-2 h-16 px-5 border-b border-white/10">
-    <span class="grid place-items-center w-9 h-9 rounded-lg bg-brand-gold text-lg">🌿</span>
+    <img src="<?= e(asset('assets/ikon.png')) ?>" alt="" class="w-9 h-9 rounded-lg ring-1 ring-white/20">
     <span class="leading-tight"><b class="block">Aura Saraf</b><span class="text-xs text-white/60">Panel admin</span></span>
   </a>
   <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-5 text-sm">
@@ -200,8 +200,8 @@ var RM = function (v) { return 'RM' + Number(v).toLocaleString('ms-MY', {minimum
 function carta_jualan(el, labels, hasil, pesanan) {
   return new Chart(el, {
     data: { labels: labels, datasets: [
-      { type: 'bar', label: 'Hasil', data: hasil, backgroundColor: '#2f7d4a', borderRadius: 3, yAxisID: 'y', order: 2 },
-      { type: 'line', label: 'Pesanan', data: pesanan, borderColor: '#b4841a', backgroundColor: '#b4841a', pointRadius: 2, tension: .3, yAxisID: 'y1', order: 1 }
+      { type: 'bar', label: 'Hasil', data: hasil, backgroundColor: '#8a2033', borderRadius: 3, yAxisID: 'y', order: 2 },
+      { type: 'line', label: 'Pesanan', data: pesanan, borderColor: '#d99a1f', backgroundColor: '#d99a1f', pointRadius: 2, tension: .3, yAxisID: 'y1', order: 1 }
     ]},
     options: { maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
       plugins: { legend: { position: 'bottom' }, tooltip: { callbacks: { label: function (c) {
@@ -213,7 +213,7 @@ function carta_jualan(el, labels, hasil, pesanan) {
 }
 function carta_donat(el, labels, data) {
   return new Chart(el, { type: 'doughnut',
-    data: { labels: labels, datasets: [{ data: data, backgroundColor: ['#173b2a', '#b4841a', '#2f7d4a', '#94a3b8'], borderWidth: 2, borderColor: '#fff' }] },
+    data: { labels: labels, datasets: [{ data: data, backgroundColor: ['#5c1424', '#e8b54d', '#b8575d', '#94a3b8'], borderWidth: 2, borderColor: '#fff' }] },
     options: { maintainAspectRatio: false, cutout: '60%', plugins: { legend: { position: 'right' },
       tooltip: { callbacks: { label: function (c) { return c.label + ': ' + RM(c.parsed); } } } } }
   });

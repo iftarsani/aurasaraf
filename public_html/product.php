@@ -23,15 +23,9 @@ $order = url('?add=' . (int)$p['id']) . '#pesan';
 $imgs  = product_images($p);
 
 page_head($p['name'] . ($p['size'] !== '' ? ' ' . $p['size'] : '') . ' — ' . $shopName, $p['short_desc']);
+page_top('<a href="' . e(url()) . '#produk">Semua produk</a>' . ($out ? '' : '<a href="' . e($order) . '" class="btn btn-sm">Pesan</a>'));
 ?>
-<header class="top">
-  <div class="wrap top-in">
-    <a class="logo" href="<?= e(url()) ?>"><img src="<?= e(asset('assets/logo-header.png')) ?>" alt="<?= e($shopName) ?>" width="429" height="120"></a>
-    <nav><a href="<?= e(url()) ?>#produk">Semua produk</a><?php if (!$out): ?><a href="<?= e($order) ?>" class="btn btn-sm">Pesan</a><?php endif; ?></nav>
-  </div>
-</header>
-
-<section class="sec pd">
+<section class="sec sec-paper pd">
   <div class="wrap pd-grid">
     <div class="pd-media">
       <?php if (count($imgs) > 1): ?>
@@ -63,7 +57,7 @@ page_head($p['name'] . ($p['size'] !== '' ? ' ' . $p['size'] : '') . ' — ' . $
         <?php elseif ((int)$p['stock'] <= (int)$p['low_stock']): ?><span class="tag tag-low">Tinggal <?= (int)$p['stock'] ?></span>
         <?php else: ?><span class="tag">Ada stok</span><?php endif; ?>
       </div>
-      <?php if (!$out): ?><a class="btn btn-lg" href="<?= e($order) ?>">Pesan Sekarang</a><?php endif; ?>
+      <?php if (!$out): ?><a class="btn btn-lg" href="<?= e($order) ?>">Pesan sekarang</a><?php endif; ?>
 
       <?php if ($paras): ?>
       <h2 class="pd-h">Penerangan produk</h2>
@@ -72,6 +66,8 @@ page_head($p['name'] . ($p['size'] !== '' ? ' ' . $p['size'] : '') . ' — ' . $
     </div>
   </div>
 </section>
+
+<?php label_info($p); ?>
 
 <?php if ($steps): ?>
 <section class="sec sec-paper">
@@ -93,6 +89,6 @@ page_head($p['name'] . ($p['size'] !== '' ? ' ' . $p['size'] : '') . ' — ' . $
 </section>
 <?php endif; ?>
 
-<?php if (!$out): ?><a href="<?= e($order) ?>" class="sticky-cta">Pesan Sekarang · <?= e(money($p['price'])) ?></a><?php endif; ?>
+<?php if (!$out): ?><a href="<?= e($order) ?>" class="sticky-cta">Pesan sekarang · <?= e(money($p['price'])) ?></a><?php endif; ?>
 <?php if (count($imgs) > 1): ?><script src="<?= e(asset('assets/gallery.js')) ?>" defer></script><?php endif; ?>
 <?php page_foot();

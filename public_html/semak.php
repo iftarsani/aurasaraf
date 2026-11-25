@@ -32,8 +32,8 @@ $old = (array)($_SESSION['semak_old'] ?? []);  unset($_SESSION['semak_old']);
 $wa  = setting('whatsapp');
 
 page_head('Semak pesanan — ' . setting('shop_name', 'Minyak Aura Saraf'), 'Semak status pesanan dan nombor tracking anda.');
+page_top();
 ?>
-<header class="top"><div class="wrap top-in"><a class="logo" href="<?= e(url()) ?>"><img src="<?= e(asset('assets/logo-header.png')) ?>" alt="<?= e(setting('shop_name', 'Minyak Aura Saraf')) ?>" width="429" height="120"></a></div></header>
 <main class="wrap narrow">
   <div class="status-card">
     <p class="eyebrow">Semak pesanan</p>

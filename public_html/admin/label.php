@@ -65,9 +65,9 @@ $backUrl  = count($orders) === 1 ? url('admin/order.php?id=' . $orders[0]['id'])
 body{margin:0;background:#e9e7e0;font:12px/1.4 "Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#000}
 .bar{max-width:920px;margin:0 auto;padding:14px 16px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .bar a,.bar button{font:inherit;font-weight:600;font-size:13px;border:0;border-radius:8px;padding:.55em 1.1em;cursor:pointer;text-decoration:none}
-.bar .go{background:#173b2a;color:#fff}
-.bar .alt{background:#fff;color:#173b2a;border:1px solid #cfcabb}
-.bar .alt.on{background:#173b2a;color:#fff;border-color:#173b2a}
+.bar .go{background:#5c1424;color:#fff}
+.bar .alt{background:#fff;color:#5c1424;border:1px solid #cfcabb}
+.bar .alt.on{background:#5c1424;color:#fff;border-color:#5c1424}
 .bar .hint{font-size:12px;color:#6b6b6b}
 .warn{max-width:920px;margin:0 auto 6px;padding:10px 16px;background:#fff4d6;border:1px solid #e3cf8e;border-radius:9px;font-size:12.5px;color:#6b4e00}
 .warn a{color:#6b4e00}
@@ -159,7 +159,7 @@ h3{margin:0 0 .6mm;font-size:8px;letter-spacing:.14em;text-transform:uppercase;c
 ?>
   <div class="lbl">
     <div class="top">
-      <div class="shop">🌿 <?= e($shopName) ?><small><?= e($company) ?></small></div>
+      <div class="shop"><?= e($shopName) ?><small><?= e($company) ?></small></div>
       <div class="cour"><?= $o['courier'] !== '' ? e(courier_label($o['courier'])) : 'KURIER' ?>
         <small><?= $track !== '' ? 'No. tracking' : 'Tracking belum dikunci' ?></small></div>
     </div>

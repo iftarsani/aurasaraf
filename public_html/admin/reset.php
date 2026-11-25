@@ -45,14 +45,14 @@ $akaun = admin_reset_lookup($token);
 ?><!doctype html><html lang="ms"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <title>Tetapkan kata laluan</title><script src="https://cdn.tailwindcss.com"></script>
-<style>.inp{width:100%;border:1px solid #d6d3c4;border-radius:.6rem;padding:.55rem .75rem;background:#fff}.inp:focus{outline:2px solid #2f7d4a55;border-color:#2f7d4a}</style></head>
-<body class="min-h-screen grid place-items-center bg-[#173b2a] p-4">
+<style>.inp{width:100%;border:1px solid #d6d3c4;border-radius:.6rem;padding:.55rem .75rem;background:#fff}.inp:focus{outline:2px solid #9d1a2f55;border-color:#9d1a2f}</style></head>
+<body class="min-h-screen grid place-items-center bg-[#5c1424] p-4">
 <?php if (!$akaun): ?>
 <div class="bg-white rounded-2xl shadow-xl p-8 w-full max-w-sm space-y-4 text-center">
   <div class="text-4xl">⌛</div><h1 class="text-xl font-bold">Pautan tidak sah</h1>
   <p class="text-sm text-slate-600">Pautan ini tidak sah, telah digunakan atau sudah tamat (<?= RESET_TTL_MIN ?> minit). Minta pautan baharu.</p>
-  <a class="block w-full bg-[#173b2a] text-white font-semibold rounded-lg py-2.5 hover:bg-[#2f7d4a]" href="<?= e(url('admin/forgot.php')) ?>">Minta pautan baharu</a>
-  <a class="block text-sm text-[#2f7d4a] font-semibold hover:underline" href="<?= e(url('admin/login.php')) ?>">‹ Kembali ke log masuk</a>
+  <a class="block w-full bg-[#5c1424] text-white font-semibold rounded-lg py-2.5 hover:bg-[#7a1b30]" href="<?= e(url('admin/forgot.php')) ?>">Minta pautan baharu</a>
+  <a class="block text-sm text-[#9d1a2f] font-semibold hover:underline" href="<?= e(url('admin/login.php')) ?>">‹ Kembali ke log masuk</a>
 </div>
 <?php else: ?>
 <form method="post" class="bg-white rounded-2xl shadow-xl p-8 w-full max-w-sm space-y-4">
@@ -63,7 +63,7 @@ $akaun = admin_reset_lookup($token);
   <input type="text" name="username" value="<?= e($akaun['username']) ?>" autocomplete="username" class="hidden" aria-hidden="true" tabindex="-1">
   <div><span class="block text-sm font-semibold mb-1">Kata laluan baharu (min 10)</span><?= pw_input('password', '', 'new-password') ?></div>
   <div><span class="block text-sm font-semibold mb-1">Ulang kata laluan</span><?= pw_input('password2', '', 'new-password') ?></div>
-  <button class="w-full bg-[#173b2a] text-white font-semibold rounded-lg py-2.5 hover:bg-[#2f7d4a]">Simpan kata laluan</button>
+  <button class="w-full bg-[#5c1424] text-white font-semibold rounded-lg py-2.5 hover:bg-[#7a1b30]">Simpan kata laluan</button>
 </form>
 <?php endif; ?>
 <?php admin_scripts(); ?>

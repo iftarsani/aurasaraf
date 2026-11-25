@@ -1,9 +1,14 @@
 // Troli ringkas: kiraan di sini untuk paparan sahaja. Harga sebenar dikira semula di server.
 (function () {
-  // Sorok butang terapung bila bahagian pesanan sudah kelihatan
+  // Sorok butang terapung bila butang hero atau bahagian pesanan sudah kelihatan
   var cta = document.querySelector('.sticky-cta'), sec = document.getElementById('pesan');
   if (cta && sec && 'IntersectionObserver' in window) {
-    new IntersectionObserver(function (en) { cta.style.display = en[0].isIntersecting ? 'none' : ''; }, { threshold: 0.05 }).observe(sec);
+    var nampak = new Set();
+    var io = new IntersectionObserver(function (en) {
+      en.forEach(function (x) { nampak[x.isIntersecting ? 'add' : 'delete'](x.target); });
+      cta.style.display = nampak.size ? 'none' : '';
+    }, { threshold: 0.05 });
+    [sec, document.querySelector('.hero-cta')].forEach(function (el) { if (el) io.observe(el); });
   }
 
   var form = document.getElementById('orderForm');

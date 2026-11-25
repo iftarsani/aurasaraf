@@ -5,7 +5,7 @@ $admin = require_admin();
 // Nota: testimonials_show ialah checkbox — bila tidak ditanda ia langsung tidak
 // dihantar, jadi gelung di bawah menyimpannya sebagai '' iaitu MATI. Itu memang
 // kelakuan yang dikehendaki.
-$keys = ['shop_name', 'company', 'shop_address', 'shop_email', 'whatsapp', 'whatsapp2', 'notify_email', 'ship_sm', 'ship_ss', 'free_min', 'bank_name', 'bank_acc', 'bank_holder', 'ssm_no', 'mal_no', 'kkliu_no', 'testimonials_show', 'pay_transfer', 'pay_whatsapp', ...array_keys(socials()),
+$keys = ['shop_name', 'company', 'shop_address', 'shop_email', 'whatsapp', 'whatsapp2', 'notify_email', 'ship_sm', 'ship_ss', 'free_min', 'bank_name', 'bank_acc', 'bank_holder', 'ssm_no', 'not_no', 'mal_no', 'kkliu_no', 'testimonials_show', 'pay_transfer', 'pay_whatsapp', ...array_keys(socials()),
     'spx_sender_name', 'spx_sender_phone', 'spx_sender_address', 'spx_sender_postcode', 'spx_sender_city', 'spx_sender_state',
     'spx_collect', 'spx_pack_g', 'rate_courier', 'rate_markup', 'jnt_service', 'jnt_paytype'];
 
@@ -187,8 +187,8 @@ admin_header('Tetapan', 'settings.php');
     <?= $f('bank_name', 'Bank') ?><?= $f('bank_acc', 'No. akaun') ?><?= $f('bank_holder', 'Nama pemegang') ?>
     <div class="md:col-span-3"><label class="lbl">Gambar DuitNow QR</label><input type="file" name="qr_image" accept="image/jpeg,image/png,image/webp" class="text-sm">
       <?php if (!empty($s['qr_image'])): ?><div class="flex items-center gap-3 mt-2"><img src="<?= e(url('uploads/' . rawurlencode($s['qr_image']))) ?>" class="w-24 rounded border" alt=""><label class="text-sm"><input type="checkbox" name="remove_qr"> Buang QR</label></div><?php endif; ?></div></fieldset>
-  <fieldset class="grid md:grid-cols-3 gap-4"><legend class="font-semibold mb-2">Pematuhan (dipapar di footer bila diisi)</legend>
-    <?= $f('ssm_no', 'No. SSM') ?><?= $f('mal_no', 'No. pendaftaran produk (MAL)') ?><?= $f('kkliu_no', 'No. kelulusan iklan (KKLIU)') ?></fieldset>
+  <fieldset class="grid md:grid-cols-3 gap-4"><legend class="font-semibold mb-2">Pematuhan (dipapar di kedai bila diisi)</legend>
+    <?= $f('ssm_no', 'No. SSM') ?><?= $f('not_no', 'No. notifikasi kosmetik (NOT)', 'text', 'NOT…K') ?><?= $f('mal_no', 'No. pendaftaran produk (MAL)') ?><?= $f('kkliu_no', 'No. kelulusan iklan (KKLIU)') ?></fieldset>
   <fieldset><legend class="font-semibold mb-2">Testimoni</legend>
     <label class="flex items-start gap-2 text-sm">
       <input type="checkbox" name="testimonials_show" value="1" class="mt-1" <?= ($s['testimonials_show'] ?? '') === '1' ? 'checked' : '' ?>>

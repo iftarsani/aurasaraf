@@ -13,55 +13,33 @@ $add      = (int)($_GET['add'] ?? 0);   // dari butang "Pesan" di product.php �
 $heroSteps = $hero ? usage_steps($hero['usage_steps']) : [];
 $heroWarn  = $hero ? trim((string)$hero['warning']) : '';
 
-page_head($shopName . ' — minyak urut tradisional 30ml', 'Minyak urut tradisional dengan minyak kelapa, minyak bidara dan akar herba. Pesan terus dalam talian, bayar dengan FPX.');
-?>
-<header class="top">
-  <div class="wrap top-in">
-    <a class="logo" href="<?= e(url()) ?>"><img src="<?= e(asset('assets/logo-header.png')) ?>" alt="<?= e($shopName) ?>" width="429" height="120"></a>
-    <nav><a href="#produk">Produk</a><a href="#sesuai">Sesuai untuk</a><a href="#cara">Cara guna</a><a href="<?= e(url('semak.php')) ?>">Semak pesanan</a><a href="#pesan" class="btn btn-sm">Pesan</a></nav>
-  </div>
-</header>
+// Tajuk hero seperti muka depan label: "MINYAK" kecil di atas, nama besar di bawah.
+$tajuk = preg_match('/^(minyak)\s+(.+)$/iu', trim((string)$shopName), $mt) ? [$mt[1], $mt[2]] : ['', $shopName];
 
+page_head($shopName . ' — minyak urut tradisional 30ml', 'Minyak urut tradisional dengan minyak bidara, minyak kelapa, akar herba, essential oil dan menthol crystal. Pesan terus dalam talian.');
+page_top('<a href="#produk">Produk</a><a href="#label">Bahan</a><a href="#cara">Cara guna</a><a class="keep" href="' . e(url('semak.php')) . '">Semak pesanan</a><a href="#pesan" class="btn btn-sm">Pesan</a>');
+?>
 <section class="hero">
-  <div class="wrap hero-grid">
-    <div class="hero-copy">
-      <p class="eyebrow"><?= e(setting('company', 'Warisan Maktok Empire')) ?></p>
-      <h1>Urut sikit,<br><em>lega</em> satu badan.</h1>
-      <p class="lead">Minyak urut tradisional diperkaya <b>minyak kelapa</b>, <b>minyak bidara</b> dan <b>akar herba</b>. Untuk belikat, pinggang, bahu dan lutut yang lenguh selepas seharian bekerja.</p>
-      <div class="hero-cta">
-        <a href="#pesan" class="btn btn-lg">Pesan Sekarang<?= $hero ? ' — ' . e(money($hero['price'])) : '' ?></a>
-        <?php if ($hero): ?><a class="hero-meta" href="<?= e(product_url($hero)) ?>">Lihat butiran produk →</a><?php endif; ?>
-      </div>
-      <ul class="ticks"><li>Bahan semula jadi</li><li>Herba terpilih</li><li>Buatan Malaysia</li></ul>
+  <div class="wrap hero-copy">
+    <p class="eyebrow"><?= e(setting('company', 'Warisan Maktok Empire')) ?></p>
+    <h1><?php if ($tajuk[0] !== ''): ?><span><?= e($tajuk[0]) ?></span> <?php endif; ?><?= e($tajuk[1]) ?></h1>
+    <img class="hiasan" src="<?= e(asset('assets/hiasan.svg')) ?>" alt="" width="440" height="36">
+    <p class="lead">Minyak urut tradisional dengan minyak bidara, minyak kelapa, akar herba, essential oil dan menthol crystal.</p>
+    <div class="hero-cta">
+      <a href="#pesan" class="btn btn-lg">Pesan sekarang<?= $hero ? ' · ' . e(money($hero['price'])) : '' ?></a>
+      <?php if ($hero): ?><a class="hero-meta" href="<?= e(product_url($hero)) ?>">Lihat butiran produk</a><?php endif; ?>
     </div>
-    <div class="hero-art">
-      <?php $heroImgs = $hero ? product_images($hero) : []; ?>
-      <div class="hero-frame">
-        <?php if (count($heroImgs) > 1): ?>
-          <div class="hero-slides" data-fade>
-            <?php foreach ($heroImgs as $i => $img): ?><img src="<?= e(product_image_url($img)) ?>" alt="<?= $i ? '' : e($hero['name']) ?>"<?= $i ? ' loading="lazy"' : ' class="on" fetchpriority="high"' ?>><?php endforeach; ?>
-          </div>
-          <div class="hero-dots" aria-hidden="true"<?= count($heroImgs) > 10 ? ' hidden' : '' ?>><?php foreach ($heroImgs as $i => $img): ?><i<?= $i ? '' : ' class="on"' ?>></i><?php endforeach; ?></div>
-        <?php elseif ($heroImgs): ?><img class="hero-img" src="<?= e(product_image_url($heroImgs[0])) ?>" alt="<?= e($hero['name']) ?>" fetchpriority="high">
-        <?php else: ?><div class="hero-empty"><?= bottle_svg() ?></div><?php endif; ?>
-      </div>
-      <?php if ($hero): ?>
-        <a class="hero-badge" href="<?= e(product_url($hero)) ?>">
-          <small><?= e($hero['name']) ?><?= $hero['size'] !== '' ? ' · ' . e($hero['size']) : '' ?></small>
-          <b><?= e(money($hero['price'])) ?></b>
-          <?php if ((float)$hero['compare_price'] > (float)$hero['price']): ?><s><?= e(money($hero['compare_price'])) ?></s><?php endif; ?>
-        </a>
-      <?php endif; ?>
-    </div>
+    <ul class="hero-fakta"><?php if ($hero && $hero['size'] !== ''): ?><li><?= e(mb_strtolower($hero['size'])) ?></li><?php endif; ?><li>Kegunaan luaran sahaja</li></ul>
   </div>
+  <img class="hero-herba" src="<?= e(asset('assets/herba.webp')) ?>" alt="Kelapa, daun bidara, akar kayu dan herba di atas potongan kayu" width="1100" height="403" fetchpriority="high">
 </section>
 
 <section class="perks" aria-label="Kelebihan membeli di sini">
   <div class="wrap perks-in">
-    <div><span>🚚</span><p><b>Pos seluruh Malaysia</b><small>Semenanjung, Sabah &amp; Sarawak</small></p></div>
-    <div><span>🔒</span><p><b>Bayaran selamat</b><small><?= in_array('fpx', $payM, true) ? 'FPX online banking' : 'Transfer bank / DuitNow' ?></small></p></div>
-    <div><span>🌿</span><p><b>Bahan semula jadi</b><small>Kelapa, bidara &amp; akar herba</small></p></div>
-    <div><span>💬</span><p><b>Tanya terus</b><small>Kami jawab di WhatsApp</small></p></div>
+    <div><?= ikon('lori') ?><p><b>Pos seluruh Malaysia</b><small>Semenanjung, Sabah &amp; Sarawak</small></p></div>
+    <div><?= ikon('kunci') ?><p><b>Bayaran selamat</b><small><?= in_array('fpx', $payM, true) ? 'FPX online banking' : 'Transfer bank / DuitNow' ?></small></p></div>
+    <div><?= ikon('daun') ?><p><b>Lima bahan</b><small>Bidara, kelapa, herba &amp; lagi</small></p></div>
+    <div><?= ikon('sembang') ?><p><b>Tanya terus</b><small>Kami jawab di WhatsApp</small></p></div>
   </div>
 </section>
 
@@ -70,7 +48,6 @@ page_head($shopName . ' — minyak urut tradisional 30ml', 'Minyak urut tradisio
 if ($products): ?>
 <section id="produk" class="sec sec-paper">
   <div class="wrap">
-    <p class="eyebrow">Kedai</p>
     <h2>Produk kami</h2>
     <div class="pgrid">
       <?php foreach ($products as $p): $out = (int)$p['stock'] <= 0; $pi = product_images($p); ?>
@@ -100,7 +77,7 @@ if ($products): ?>
 $galeri = [];
 foreach ($products as $p) foreach (product_images($p) as $img) $galeri[] = [$img, $p];
 if (count($galeri) >= 3): ?>
-<section class="sec sec-tight" aria-label="Galeri produk">
+<section class="sec sec-tight sec-paper" aria-label="Galeri produk">
   <div class="wrap">
     <div class="strip-head"><h2>Galeri</h2>
       <div class="strip-nav"><button type="button" data-strip="-1" aria-label="Sebelumnya">‹</button><button type="button" data-strip="1" aria-label="Seterusnya">›</button></div></div>
@@ -111,29 +88,17 @@ if (count($galeri) >= 3): ?>
 </section>
 <?php endif; ?>
 
-<section id="sesuai" class="sec">
-  <div class="wrap">
-    <h2>Sesuai untuk siapa?</h2>
-    <div class="cards4">
-      <article><span>01</span><h3>Lenguh urat &amp; sendi</h3><p>Belikat, pinggang dan bahu yang tegang. Sapu dan urut perlahan.</p></article>
-      <article><span>02</span><h3>Orang kerja berat</h3><p>Kontraktor, pekerja kilang, pemandu dan yang aktif bersukan.</p></article>
-      <article><span>03</span><h3>Mak ayah &amp; warga emas</h3><p>Teman urutan harian untuk lutut dan sendi yang cepat penat.</p></article>
-      <article><span>04</span><h3>Suri rumah &amp; ibu menyusu</h3><p>Badan lenguh seharian menguruskan rumah dan anak.</p></article>
-    </div>
-  </div>
-</section>
+<?php label_info($hero); ?>
 
-<section class="sec sec-green">
-  <div class="wrap two">
-    <div>
-      <h2>Tiga bahan, satu botol.</h2>
-      <p class="lead light">Resipi warisan yang ringkas. Tiada yang pelik-pelik.</p>
+<section id="sesuai" class="sec sec-paper">
+  <div class="wrap">
+    <h2>Bila nak guna?</h2>
+    <div class="cards4">
+      <article><?= ikon('lari') ?><h3>Lepas beraktiviti</h3><p>Badan lenguh lepas bersukan, berkebun atau seharian bekerja.</p></article>
+      <article><?= ikon('bahu') ?><h3>Bahu &amp; pinggang</h3><p>Bila bahu dan pinggang terasa berat. Sapu dan urut perlahan.</p></article>
+      <article><?= ikon('lutut') ?><h3>Otot &amp; sendi tegang</h3><p>Teman urutan untuk belikat, lutut dan sendi yang tegang.</p></article>
+      <article><?= ikon('bulan') ?><h3>Hujung hari</h3><p>Urutan santai bila badan letih, sebelum tidur.</p></article>
     </div>
-    <ul class="ingredients">
-      <li><b>Minyak kelapa</b><span>Asas minyak urut yang licin dan mudah meresap.</span></li>
-      <li><b>Minyak bidara</b><span>Daun bidara, bahan tradisi turun-temurun.</span></li>
-      <li><b>Akar herba</b><span>Campuran akar kayu terpilih, haruman herba yang menenangkan.</span></li>
-    </ul>
   </div>
 </section>
 
@@ -161,7 +126,7 @@ if (count($galeri) >= 3): ?>
    — lihat testimonials_enabled(). Senarai kosong turut menyembunyikan
    keseluruhan bahagian ini. */
 if (testimonials_enabled() && ($testimoni = testimonials_list())): ?>
-<section id="testimoni" class="sec sec-paper">
+<section id="testimoni" class="sec">
   <div class="wrap">
     <h2>Apa kata pelanggan</h2>
     <div class="tgrid">
@@ -301,10 +266,10 @@ if (testimonials_enabled() && ($testimoni = testimonials_list())): ?>
   </div>
 </section>
 
-<a href="#pesan" class="sticky-cta">Pesan Sekarang<?= $hero ? ' · ' . e(money($hero['price'])) : '' ?></a>
+<a href="#pesan" class="sticky-cta">Pesan sekarang<?= $hero ? ' · ' . e(money($hero['price'])) : '' ?></a>
 
 <script>window.SHOP = <?= json_encode(['shipSM' => (float)setting('ship_sm', 8), 'shipSS' => (float)setting('ship_ss', 12), 'freeMin' => (float)setting('free_min', 0),
     'liveRates' => rate_courier() !== '', 'quoteUrl' => url('shipping-quote.php')], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?>;</script>
 <script src="<?= e(asset('assets/shop.js')) ?>" defer></script>
-<?php if (count($heroImgs) > 1 || count($galeri) >= 3): ?><script src="<?= e(asset('assets/gallery.js')) ?>" defer></script><?php endif; ?>
+<?php if (count($galeri) >= 3): ?><script src="<?= e(asset('assets/gallery.js')) ?>" defer></script><?php endif; ?>
 <?php page_foot();

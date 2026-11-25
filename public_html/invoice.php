@@ -45,15 +45,15 @@ $bankOn   = setting('bank_acc') !== '';
 body{margin:0;background:#e9e7e0;font:14px/1.55 "Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#1c1c1c}
 .bar{max-width:800px;margin:0 auto;padding:14px 16px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .bar a,.bar button{font:inherit;font-weight:600;font-size:13px;border:0;border-radius:8px;padding:.55em 1.1em;cursor:pointer;text-decoration:none}
-.bar .go{background:#173b2a;color:#fff}
-.bar .alt{background:#fff;color:#173b2a;border:1px solid #cfcabb}
+.bar .go{background:#5c1424;color:#fff}
+.bar .alt{background:#fff;color:#5c1424;border:1px solid #cfcabb}
 .bar .sp{margin-left:auto;font-size:12px;color:#6b6b6b}
 .sheet{max-width:800px;margin:0 auto 40px;background:#fff;padding:42px 46px;box-shadow:0 2px 14px rgba(0,0,0,.09);position:relative}
-.head{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap;border-bottom:3px solid #173b2a;padding-bottom:18px}
-.brand{font-size:19px;font-weight:700;color:#173b2a;margin:0 0 4px}
+.head{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap;border-bottom:3px solid #5c1424;box-shadow:0 2px 0 #e8b54d;padding-bottom:18px}
+.brand{font-size:19px;font-weight:700;color:#5c1424;margin:0 0 4px}
 .head .meta{font-size:12px;color:#5a5a5a;line-height:1.6;white-space:pre-line}
 .doc{text-align:right}
-.doc h1{margin:0;font-size:26px;letter-spacing:.06em;color:#173b2a}
+.doc h1{margin:0;font-size:26px;letter-spacing:.06em;color:#5c1424}
 .doc .ref{font-family:ui-monospace,Consolas,monospace;font-size:15px;font-weight:700;margin-top:5px}
 .doc .dt{font-size:12px;color:#5a5a5a;margin-top:3px}
 .cols{display:flex;gap:30px;flex-wrap:wrap;margin:26px 0 6px}
@@ -64,16 +64,16 @@ h2{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#7a7a7a;mar
 .kv dt{color:#6b6b6b;min-width:98px}
 .kv dd{margin:0;font-weight:600}
 table{width:100%;border-collapse:collapse;margin-top:22px;font-size:13px}
-thead th{background:#173b2a;color:#fff;text-align:left;padding:9px 11px;font-size:11px;letter-spacing:.07em;text-transform:uppercase}
+thead th{background:#5c1424;color:#fff;text-align:left;padding:9px 11px;font-size:11px;letter-spacing:.07em;text-transform:uppercase}
 tbody td{padding:10px 11px;border-bottom:1px solid #e6e3da;vertical-align:top}
 .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .sku{font-family:ui-monospace,Consolas,monospace;font-size:11px;color:#8a8a8a;display:block}
 tfoot td{padding:6px 11px;font-size:13px}
-tfoot .grand td{border-top:2px solid #173b2a;font-size:17px;font-weight:700;color:#173b2a;padding-top:11px}
+tfoot .grand td{border-top:2px solid #5c1424;font-size:17px;font-weight:700;color:#5c1424;padding-top:11px}
 .note{margin-top:26px;padding:14px 16px;border:1px solid #e0dcd1;border-radius:9px;background:#faf8f3;font-size:12.5px}
-.note b{display:block;margin-bottom:5px;color:#173b2a}
+.note b{display:block;margin-bottom:5px;color:#5c1424}
 .note .mono{font-family:ui-monospace,Consolas,monospace;font-weight:700}
-.stamp{position:absolute;top:150px;right:52px;border:4px solid #1c7a45;color:#1c7a45;font-size:34px;font-weight:800;letter-spacing:.1em;padding:6px 20px;border-radius:9px;transform:rotate(-13deg);opacity:.24;pointer-events:none}
+.stamp{position:absolute;top:180px;right:52px;border:4px solid #1c7a45;color:#1c7a45;font-size:34px;font-weight:800;letter-spacing:.1em;padding:6px 20px;border-radius:9px;transform:rotate(-13deg);opacity:.24;pointer-events:none}
 .stamp.bad{border-color:#b3243b;color:#b3243b}
 .foot{margin-top:30px;padding-top:14px;border-top:1px solid #e6e3da;font-size:11px;color:#777;line-height:1.7}
 @media print{
@@ -104,7 +104,7 @@ tfoot .grand td{border-top:2px solid #173b2a;font-size:17px;font-weight:700;colo
 
   <div class="head">
     <div>
-      <p class="brand">🌿 <?= e($shopName) ?></p>
+      <img src="<?= e(asset('assets/logo-maroon.png')) ?>" alt="" width="200" height="53" style="display:block;margin:0 0 10px"><p class="brand"><?= e($shopName) ?></p>
       <div class="meta"><?= e($company) ?><?= $ssm ? ' (' . e($ssm) . ')' : '' ?><?php
         if ($address !== '') echo "\n" . e($address);
         if ($wa !== '')      echo "\nTel / WhatsApp: " . e($wa);
