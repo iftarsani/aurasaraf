@@ -37,7 +37,9 @@ function admin_header(string $title, string $active = ''): void
     }
     // Satu pertanyaan untuk kedua-dua lencana nav.
     $kira = db()->query("SELECT status, COUNT(*) c FROM orders WHERE status IN ('new','paid') GROUP BY status")->fetchAll(PDO::FETCH_KEY_PAIR);
-    $badge = ['orders.php' => (int)($kira['new'] ?? 0), 'shipping.php' => (int)($kira['paid'] ?? 0)];
+    $badge = ['orders.php' => (int)($kira['new'] ?? 0), 'shipping.php' => (int)($kira['paid'] ?? 0),
+              // Stok: tanda "!" bila mana-mana produk aktif sampai paras peringatan.
+              'stock.php' => (int)db()->query('SELECT COUNT(*) FROM products WHERE active = 1 AND stock <= low_stock')->fetchColumn()];
     $nama = admin_name(); ?>
 <!doctype html><html lang="ms"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><link rel="icon" type="image/png" href="<?= e(asset('assets/ikon.png')) ?>"><title><?= e($title) ?> · Admin Aura Saraf</title>
@@ -60,7 +62,8 @@ function admin_header(string $title, string $active = ''): void
         <?php foreach ($items as $file => [$label, $ikon]): $on = $active === $file; ?>
           <a href="<?= e(url('admin/' . $file)) ?>" class="flex items-center gap-3 px-3 py-2 rounded-lg <?= $on ? 'bg-white text-brand font-semibold shadow-sm' : 'text-white/75 hover:bg-white/10 hover:text-white' ?>"<?= $on ? ' aria-current="page"' : '' ?>>
             <?= admin_icon($ikon, 'w-5 h-5' . ($on ? ' text-brand-leaf' : '')) ?><span class="flex-1"><?= e($label) ?></span>
-            <?php if (!empty($badge[$file])): ?><span class="bg-brand-gold text-white text-xs font-semibold rounded-full px-2 py-0.5"><?= (int)$badge[$file] ?></span><?php endif; ?>
+            <?php if (!empty($badge[$file]) && $file === 'stock.php'): ?><span class="bg-rose-600 text-white text-xs font-bold rounded-full px-2 py-0.5" title="Stok rendah">!</span>
+            <?php elseif (!empty($badge[$file])): ?><span class="bg-brand-gold text-white text-xs font-semibold rounded-full px-2 py-0.5"><?= (int)$badge[$file] ?></span><?php endif; ?>
           </a>
         <?php endforeach; ?>
       </div>

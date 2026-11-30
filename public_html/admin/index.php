@@ -7,8 +7,6 @@ $cnt = $pdo->query("SELECT status, COUNT(*) c FROM orders GROUP BY status")->fet
 $month = $pdo->query("SELECT COALESCE(SUM(total),0) s, COUNT(*) c FROM orders WHERE status IN ('paid','shipped','completed') AND paid_at >= DATE_FORMAT(NOW(), '%Y-%m-01')")->fetch();
 $units = (int)$pdo->query("SELECT COALESCE(SUM(oi.qty),0) FROM order_items oi JOIN orders o ON o.id = oi.order_id WHERE o.status IN ('paid','shipped','completed') AND o.paid_at >= DATE_FORMAT(NOW(), '%Y-%m-01')")->fetchColumn();
 $low = $pdo->query('SELECT * FROM products WHERE active = 1 AND stock <= low_stock ORDER BY stock')->fetchAll();
-$exp = $pdo->query("SELECT m.batch_no, m.expiry_date, m.qty, p.name FROM stock_movements m JOIN products p ON p.id = m.product_id
-    WHERE m.type = 'in' AND m.expiry_date IS NOT NULL AND m.expiry_date <= (CURDATE() + INTERVAL 90 DAY) ORDER BY m.expiry_date LIMIT 10")->fetchAll();
 $recent = $pdo->query('SELECT * FROM orders ORDER BY id DESC LIMIT 8')->fetchAll();
 // Carta 30 hari terakhir — butiran penuh di reports.php.
 [$cFrom, $cTo] = report_range([], 30);
@@ -49,21 +47,13 @@ $card = function ($label, $val, $sub = '', $href = '') {
     <?php foreach ($top30 as $r): ?><div class="flex justify-between text-sm py-1.5 border-b last:border-0"><span><?= e($r['name']) ?></span><b><?= (int)$r['unit'] ?> unit</b></div><?php endforeach; ?>
   </section>
 </div>
-<div class="grid lg:grid-cols-2 gap-4 mb-6">
-  <section class="bg-white rounded-xl border p-4">
-    <h2 class="font-semibold mb-2">Stok rendah</h2>
-    <?php if (!$low): ?><p class="text-sm text-slate-500">Semua stok mencukupi.</p><?php endif; ?>
-    <?php foreach ($low as $p): ?><div class="flex justify-between text-sm py-1.5 border-b last:border-0"><span><?= e($p['name']) ?> <span class="text-slate-400"><?= e($p['sku']) ?></span></span>
-      <b class="<?= (int)$p['stock'] <= 0 ? 'text-rose-600' : 'text-amber-600' ?>"><?= (int)$p['stock'] ?> unit</b></div><?php endforeach; ?>
-    <a href="<?= e(url('admin/stock.php')) ?>" class="text-sm text-brand-leaf font-semibold inline-block mt-2">Tambah stok →</a>
-  </section>
-  <section class="bg-white rounded-xl border p-4">
-    <h2 class="font-semibold mb-2">Batch hampir luput (90 hari)</h2>
-    <?php if (!$exp): ?><p class="text-sm text-slate-500">Tiada batch hampir luput.</p><?php endif; ?>
-    <?php foreach ($exp as $x): $past = strtotime($x['expiry_date']) < time(); ?><div class="flex justify-between text-sm py-1.5 border-b last:border-0"><span><?= e($x['name']) ?> · batch <?= e($x['batch_no'] ?: '-') ?></span>
-      <b class="<?= $past ? 'text-rose-600' : 'text-amber-600' ?>"><?= e(date('d/m/Y', strtotime($x['expiry_date']))) ?></b></div><?php endforeach; ?>
-  </section>
-</div>
+<section class="bg-white rounded-xl border p-4 mb-6">
+  <h2 class="font-semibold mb-2">Stok rendah</h2>
+  <?php if (!$low): ?><p class="text-sm text-slate-500">Semua stok mencukupi.</p><?php endif; ?>
+  <?php foreach ($low as $p): ?><div class="flex justify-between text-sm py-1.5 border-b last:border-0"><span><?= e(trim($p['name'] . ' ' . $p['size'])) ?> <span class="text-slate-400">· ingatkan bila tinggal <?= (int)$p['low_stock'] ?></span></span>
+    <b class="<?= (int)$p['stock'] <= 0 ? 'text-rose-600' : 'text-amber-600' ?>"><?= (int)$p['stock'] <= 0 ? 'Habis' : (int)$p['stock'] . ' unit' ?></b></div><?php endforeach; ?>
+  <a href="<?= e(url('admin/stock.php')) ?>" class="text-sm text-brand-leaf font-semibold inline-block mt-2">Tambah stok →</a>
+</section>
 <section class="bg-white rounded-xl border overflow-x-auto">
   <h2 class="font-semibold p-4 pb-2">Pesanan terkini</h2>
   <table class="w-full text-sm"><tbody>

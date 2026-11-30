@@ -92,6 +92,7 @@ if (is_post()) {
                 if ($open > 0) stock_move($id, $open, 'in', ['admin_id' => (int)$admin['id'], 'note' => 'Stok permulaan']);
             }
             $pdo->commit();
+            stock_alert_check($id, false); // paras peringatan atau stok permulaan mungkin berubah
             foreach ($trash as $n) @unlink($dir . '/' . basename($n));
             // Log trail: produk baharu, atau senarai medan yang berubah (harga paling penting).
             if (empty($p['id'])) {
@@ -126,7 +127,7 @@ admin_header($id ? 'Sunting produk' : 'Tambah produk', 'products.php');
     <div><label class="lbl">Saiz</label><input name="size" class="inp" value="<?= e($p['size']) ?>" placeholder="30ml"></div></div>
   <div class="grid grid-cols-2 gap-4"><div><label class="lbl">Harga jualan (RM) *</label><input name="price" type="number" step="0.01" min="0.01" class="inp" required value="<?= e($p['price']) ?>"></div>
     <div><label class="lbl">Harga asal (RM) <span class="font-normal">dipotong</span></label><input name="compare_price" type="number" step="0.01" min="0" class="inp" value="<?= e((float)$p['compare_price'] ?: '') ?>"></div></div>
-  <div class="grid grid-cols-2 gap-4"><div><label class="lbl">Amaran stok rendah</label><input name="low_stock" type="number" min="0" class="inp" value="<?= (int)$p['low_stock'] ?>"></div>
+  <div class="grid grid-cols-2 gap-4"><div><label class="lbl">Ingatkan bila stok tinggal (unit)</label><input name="low_stock" type="number" min="0" class="inp" value="<?= (int)$p['low_stock'] ?>"></div>
     <div><label class="lbl">Susunan</label><input name="sort" type="number" class="inp" value="<?= (int)$p['sort'] ?>"></div></div>
   <div><label class="lbl">Berat sebotol (gram) <span class="font-normal">termasuk kotak — untuk kadar pos &amp; SPX</span></label><input name="weight_g" type="number" min="1" step="1" class="inp" value="<?= (int)$p['weight_g'] ?>"></div>
   <div class="md:col-span-2"><label class="lbl">Penerangan ringkas</label><input name="short_desc" class="inp" maxlength="255" value="<?= e($p['short_desc']) ?>"></div>

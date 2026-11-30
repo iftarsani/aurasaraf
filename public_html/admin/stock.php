@@ -2,15 +2,33 @@
 require __DIR__ . '/../../aurasaraf_app/bootstrap.php';
 require __DIR__ . '/_layout.php';
 $admin = require_admin();
-$products = db()->query('SELECT id, name, size, sku, stock FROM products ORDER BY sort, id')->fetchAll();
+$products = db()->query('SELECT id, name, size, sku, stock, low_stock, active FROM products ORDER BY active DESC, sort, id')->fetchAll();
+$byId = array_column($products, null, 'id');
 $pid = (int)($_GET['product_id'] ?? 0);
 
 if (is_post()) {
     csrf_check();
     $productId = (int)($_POST['product_id'] ?? 0);
-    $type = (string)($_POST['type'] ?? '');
-    $qty = (int)($_POST['qty'] ?? 0);
+    $pn = isset($byId[$productId]) ? $byId[$productId]['name'] : '#' . $productId;
     $pdo = db();
+
+    // Paras peringatan stok rendah (medan yang sama dengan "Amaran stok rendah" di halaman produk).
+    if (($_POST['action'] ?? '') === 'threshold') {
+        if (!isset($byId[$productId])) { flash('error', 'Produk tidak dijumpai.'); redirect('admin/stock.php'); }
+        $lama = (int)$byId[$productId]['low_stock'];
+        $min  = max(0, min(100000, (int)($_POST['low_stock'] ?? 0)));
+        if ($min !== $lama) {
+            $pdo->prepare('UPDATE products SET low_stock = ? WHERE id = ?')->execute([$min, $productId]);
+            audit_log('stock.threshold', $pn . ': peringatan stok rendah ' . $lama . ' → ' . $min . ' unit.', 'product', $productId);
+            stock_alert_check($productId, false);
+        }
+        flash('success', 'Peringatan ditetapkan: bila tinggal ' . $min . ' unit atau kurang.');
+        redirect('admin/stock.php?product_id=' . $productId);
+    }
+
+    $type = (string)($_POST['type'] ?? '');
+    $qty  = (int)($_POST['qty'] ?? 0);
+    $note = mb_substr(trim((string)($_POST['note'] ?? '')), 0, 255);
     try {
         if (!in_array($type, ['in', 'out', 'adjust'], true)) throw new RuntimeException('Jenis pergerakan tidak sah.');
         if ($type !== 'adjust' && $qty <= 0) throw new RuntimeException('Kuantiti mesti lebih daripada 0.');
@@ -24,23 +42,15 @@ if (is_post()) {
         } else {
             $delta = $type === 'in' ? $qty : -$qty;
         }
-        $exp  = trim((string)($_POST['expiry_date'] ?? ''));
-        $cost = trim((string)($_POST['unit_cost'] ?? ''));
-        stock_move($productId, $delta, $type, [
-            'batch_no'    => mb_substr(trim((string)($_POST['batch_no'] ?? '')), 0, 60) ?: null,
-            'expiry_date' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $exp) ? $exp : null,
-            // Kosong mesti kekal null; sebelum ini medan tidak diisi direkod sebagai RM0.00.
-            'unit_cost'   => $cost !== '' ? round((float)$cost, 2) : null,
-            'supplier'    => mb_substr(trim((string)($_POST['supplier'] ?? '')), 0, 120) ?: null,
-            'note'        => mb_substr(trim((string)($_POST['note'] ?? '')), 0, 255) ?: null,
-            'admin_id'    => (int)$admin['id'],
-        ]);
+        // Batch, tarikh luput, kos dan pembekal tidak lagi diminta (pilihan pemilik, 2026-11-30);
+        // lajur itu kekal dalam stock_movements untuk rekod lama.
+        stock_move($productId, $delta, $type, ['note' => $note !== '' ? $note : null, 'admin_id' => (int)$admin['id']]);
         $pdo->commit();
-        $pn = array_column($products, 'name', 'id')[$productId] ?? ('#' . $productId);
         audit_log('stock.' . $type, $pn . ': ' . ['in' => 'stok masuk', 'out' => 'stok keluar', 'adjust' => 'pelarasan kiraan fizikal'][$type]
             . ' ' . ($delta >= 0 ? '+' : '') . $delta . ($type === 'adjust' ? ' (baki sebenar ' . $qty . ')' : '')
-            . (trim((string)($_POST['note'] ?? '')) !== '' ? ' — ' . mb_substr(trim((string)$_POST['note']), 0, 120) : '') . '.', 'product', $productId);
-        flash('success', 'Pergerakan stok direkodkan (' . ($delta >= 0 ? '+' : '') . $delta . ').');
+            . ($note !== '' ? ' — ' . mb_substr($note, 0, 120) : '') . '.', 'product', $productId);
+        stock_alert_check($productId);
+        flash('success', 'Stok dikemas kini (' . ($delta >= 0 ? '+' : '') . $delta . ').');
     } catch (Throwable $ex) {
         if ($pdo->inTransaction()) $pdo->rollBack();
         flash('error', $ex->getMessage());
@@ -58,27 +68,50 @@ $st = db()->prepare("SELECT m.*, p.name, p.sku, a.username, o.order_no FROM stoc
     LEFT JOIN admins a ON a.id = m.admin_id LEFT JOIN orders o ON o.id = m.order_id $w ORDER BY m.id DESC LIMIT $per OFFSET " . (($page - 1) * $per));
 $st->execute($args); $moves = $st->fetchAll();
 $types = ['in' => ['Masuk', 'text-emerald-700'], 'out' => ['Keluar', 'text-rose-700'], 'adjust' => ['Pelarasan', 'text-slate-700'], 'sale' => ['Jualan', 'text-sky-700'], 'return' => ['Pulangan', 'text-amber-700']];
+$aktif  = array_filter($products, fn($p) => (int)$p['active'] === 1);
+$pilih  = $pid ?: (int)(reset($aktif)['id'] ?? ($products[0]['id'] ?? 0));
+$notify = trim((string)setting('notify_email'));
 admin_header('Stok', 'stock.php');
 ?>
+<div class="grid sm:grid-cols-2 xl:grid-cols-3 gap-4 mb-3">
+  <?php foreach ($aktif as $p):
+    $s = (int)$p['stock']; $min = (int)$p['low_stock'];
+    [$tag, $tagCls, $numCls] = $s <= 0 ? ['Habis', 'bg-rose-100 text-rose-800', 'text-rose-700']
+        : ($s <= $min ? ['Stok rendah', 'bg-amber-100 text-amber-900', 'text-amber-700'] : ['Cukup', 'bg-emerald-100 text-emerald-800', 'text-slate-900']); ?>
+  <section class="bg-white rounded-xl border p-4">
+    <div class="flex items-start justify-between gap-2">
+      <h2 class="font-semibold leading-snug"><?= e(trim($p['name'] . ' ' . $p['size'])) ?></h2>
+      <span class="shrink-0 text-xs font-semibold rounded-full px-2.5 py-1 <?= $tagCls ?>"><?= $tag ?></span>
+    </div>
+    <p class="mt-1"><b class="text-4xl font-bold tabular-nums <?= $numCls ?>"><?= $s ?></b> <span class="text-sm text-slate-500">unit dalam stok</span></p>
+    <form method="post" class="mt-3 flex items-end gap-2"><?= csrf_field() ?>
+      <input type="hidden" name="action" value="threshold"><input type="hidden" name="product_id" value="<?= (int)$p['id'] ?>">
+      <label class="flex-1"><span class="lbl">Ingatkan bila tinggal (unit)</span><input name="low_stock" type="number" min="0" class="inp" value="<?= $min ?>"></label>
+      <button class="btn bg-slate-100 shrink-0">Simpan</button>
+    </form>
+  </section>
+  <?php endforeach; ?>
+  <?php if (!$aktif): ?><p class="text-sm text-slate-500">Tiada produk aktif.</p><?php endif; ?>
+</div>
+<p class="text-xs mb-5 <?= $notify !== '' ? 'text-slate-500' : 'text-amber-800' ?>">
+  <?php if ($notify !== ''): ?>Peringatan e-mel dihantar ke <b><?= e($notify) ?></b> sekali bila stok jatuh ke paras ini, dan sekali lagi bila habis.
+  <?php else: ?>E-mel notifikasi belum diisi di <a class="underline font-semibold" href="<?= e(url('admin/settings.php')) ?>">Tetapan</a> — peringatan hanya dipapar di sini dan di papan pemuka.<?php endif; ?>
+</p>
+
 <div class="grid lg:grid-cols-3 gap-4">
   <form method="post" class="bg-white rounded-xl border p-4 space-y-3 self-start">
     <?= csrf_field() ?>
-    <h2 class="font-semibold">Rekod pergerakan stok</h2>
+    <h2 class="font-semibold">Tambah atau betulkan stok</h2>
+    <?php if (count($products) > 1): ?>
     <div><label class="lbl">Produk</label><select name="product_id" class="inp" required><?php foreach ($products as $p): ?>
-      <option value="<?= (int)$p['id'] ?>" <?= $pid === (int)$p['id'] ? 'selected' : '' ?>><?= e($p['name'] . ' ' . $p['size']) ?> (baki <?= (int)$p['stock'] ?>)</option><?php endforeach; ?></select></div>
-    <div class="grid grid-cols-2 gap-3">
-      <div><label class="lbl">Jenis</label><select name="type" id="mtype" class="inp"><option value="in">Stok masuk</option><option value="out">Stok keluar (rosak/sampel)</option><option value="adjust">Pelarasan (kiraan fizikal)</option></select></div>
-      <div><label class="lbl" id="qlabel">Kuantiti</label><input name="qty" type="number" min="0" class="inp" required></div>
-    </div>
-    <div class="grid grid-cols-2 gap-3">
-      <div><label class="lbl">No. batch</label><input name="batch_no" class="inp"></div>
-      <div><label class="lbl">Tarikh luput</label><input name="expiry_date" type="date" class="inp"></div>
-      <div><label class="lbl">Kos seunit (RM)</label><input name="unit_cost" type="number" step="0.01" min="0" class="inp"></div>
-      <div><label class="lbl">Pembekal</label><input name="supplier" class="inp"></div>
-    </div>
-    <div><label class="lbl">Catatan</label><input name="note" class="inp"></div>
+      <option value="<?= (int)$p['id'] ?>" <?= $pilih === (int)$p['id'] ? 'selected' : '' ?>><?= e(trim($p['name'] . ' ' . $p['size'])) ?> (baki <?= (int)$p['stock'] ?>)<?= (int)$p['active'] ? '' : ' — tidak aktif' ?></option><?php endforeach; ?></select></div>
+    <?php else: ?><input type="hidden" name="product_id" value="<?= $pilih ?>"><?php endif; ?>
+    <div><label class="lbl">Jenis</label><select name="type" id="mtype" class="inp">
+      <option value="in">Tambah stok (stok masuk)</option><option value="out">Tolak stok (rosak / sampel)</option><option value="adjust">Betulkan baki (kiraan fizikal)</option></select></div>
+    <div><label class="lbl" id="qlabel">Kuantiti</label><input name="qty" type="number" min="0" inputmode="numeric" class="inp" required></div>
+    <div><label class="lbl">Catatan <span class="font-normal text-slate-400">(pilihan)</span></label><input name="note" class="inp" maxlength="255" placeholder="cth. Terima 50 botol dari kilang"></div>
     <button class="btn bg-brand text-white">Simpan</button>
-    <p class="text-xs text-slate-500">Jualan dan pulangan direkod automatik bila pesanan ditanda Dibayar atau Batal.</p>
+    <p class="text-xs text-slate-500">Jualan ditolak automatik bila pesanan ditanda Dibayar, dan dipulangkan bila pesanan dibatalkan.</p>
   </form>
 
   <section class="lg:col-span-2 bg-white rounded-xl border overflow-x-auto">

@@ -148,6 +148,61 @@ function stock_move(int $productId, int $delta, string $type, array $meta = [], 
     return $new;
 }
 
+/**
+ * Peringatan stok rendah / habis kepada pemilik (notify_email).
+ *
+ * Panggil SELEPAS commit supaya baki yang dibaca ialah baki yang sudah disimpan.
+ * Paras: '' (cukup) < 'low' (baki <= products.low_stock) < 'out' (baki <= 0).
+ * Paras terakhir disimpan dalam tetapan stock_alert_<id>, dan e-mel hanya dihantar
+ * bila paras bertambah teruk — jualan seterusnya di bawah paras tidak menghantar
+ * e-mel berulang. Stok yang ditambah semula di atas paras menetapkan semula, jadi
+ * penurunan seterusnya diingatkan lagi. UPDATE bersyarat memastikan hanya satu
+ * proses menghantar e-mel walaupun dua bayaran diproses serentak.
+ * $notify = false: kemas kini paras sahaja (contoh: admin menukar paras peringatan).
+ */
+function stock_alert_check(int $productId, bool $notify = true): void
+{
+    $pdo = db();
+    $st = $pdo->prepare('SELECT name, size, stock, low_stock, active FROM products WHERE id = ?');
+    $st->execute([$productId]);
+    $p = $st->fetch();
+    if (!$p) return;
+
+    $baki  = (int)$p['stock'];
+    $level = $baki <= 0 ? 'out' : ($baki <= (int)$p['low_stock'] ? 'low' : '');
+    $key   = 'stock_alert_' . $productId;
+    $pdo->prepare("INSERT IGNORE INTO settings (skey, svalue) VALUES (?, '')")->execute([$key]);
+    $st = $pdo->prepare('SELECT svalue FROM settings WHERE skey = ?');
+    $st->execute([$key]);
+    $old = (string)$st->fetchColumn();
+    if ($level === $old) return;
+
+    $upd = $pdo->prepare('UPDATE settings SET svalue = ? WHERE skey = ? AND svalue = ?');
+    $upd->execute([$level, $key, $old]);
+    if ($upd->rowCount() === 0) return; // proses lain sudah mengemas kini paras ini
+
+    $rank = ['' => 0, 'low' => 1, 'out' => 2];
+    if (!$notify || !(int)$p['active'] || $rank[$level] <= ($rank[$old] ?? 0)) return;
+
+    $nama = trim($p['name'] . ' ' . $p['size']);
+    if ($level === 'out') {
+        $subject = "Stok HABIS: {$nama}";
+        $body = "Stok {$nama} sudah habis (baki {$baki}). Kedai kini memaparkan \"Habis stok\" dan pembeli tidak boleh membuat pesanan.";
+    } else {
+        $subject = "Stok rendah: {$nama} tinggal {$baki}";
+        $body = "Baki stok {$nama} kini {$baki} unit. Peringatan ini dihantar bila baki {$p['low_stock']} unit atau kurang.";
+    }
+    notify_owner($subject, $body . "\n\nTambah stok:\n" . url('admin/stock.php?product_id=' . $productId) . "\n");
+}
+
+/** Semak paras peringatan bagi setiap produk dalam pesanan (selepas stok berubah). */
+function stock_alert_order(int $orderId): void
+{
+    foreach (order_items($orderId) as $it) {
+        if ($it['product_id']) stock_alert_check((int)$it['product_id']);
+    }
+}
+
 /** Tanda dibayar + tolak stok. Idempotent: selamat dipanggil berkali-kali (callback + return + admin). */
 function order_mark_paid(int $orderId, string $ref = '', ?int $adminId = null): bool
 {
@@ -179,6 +234,7 @@ function order_mark_paid(int $orderId, string $ref = '', ?int $adminId = null): 
     notify_owner('Bayaran diterima: ' . $o['order_no'],
         "Pesanan {$o['order_no']} telah DIBAYAR.\nJumlah: " . money($o['total']) . "\nRujukan: {$ref}\n\n" . url('admin/order.php?id=' . $orderId));
     notify_customer_paid($o);
+    stock_alert_order($orderId);
     return true;
 }
 
@@ -231,11 +287,12 @@ function order_cancel(int $orderId, ?int $adminId = null): bool
         }
         $pdo->prepare("UPDATE orders SET status='cancelled', stock_deducted=0 WHERE id = ?")->execute([$orderId]);
         $pdo->commit();
-        return true;
     } catch (Throwable $ex) {
         $pdo->rollBack();
         throw $ex;
     }
+    if ((int)$o['stock_deducted']) stock_alert_order($orderId); // stok dipulangkan: tetapkan semula paras
+    return true;
 }
 
 function payment_log(?int $orderId, string $source, $payload): void
