@@ -44,13 +44,13 @@ if (is_post()) {
         }
         // Batch, tarikh luput, kos dan pembekal tidak lagi diminta (pilihan pemilik, 2026-11-30);
         // lajur itu kekal dalam stock_movements untuk rekod lama.
-        stock_move($productId, $delta, $type, ['note' => $note !== '' ? $note : null, 'admin_id' => (int)$admin['id']]);
+        $baru = stock_move($productId, $delta, $type, ['note' => $note !== '' ? $note : null, 'admin_id' => (int)$admin['id']]);
         $pdo->commit();
         audit_log('stock.' . $type, $pn . ': ' . ['in' => 'stok masuk', 'out' => 'stok keluar', 'adjust' => 'pelarasan kiraan fizikal'][$type]
             . ' ' . ($delta >= 0 ? '+' : '') . $delta . ($type === 'adjust' ? ' (baki sebenar ' . $qty . ')' : '')
             . ($note !== '' ? ' — ' . mb_substr($note, 0, 120) : '') . '.', 'product', $productId);
         stock_alert_check($productId);
-        flash('success', 'Stok dikemas kini (' . ($delta >= 0 ? '+' : '') . $delta . ').');
+        flash('success', $pn . ': ' . ($delta >= 0 ? '+' : '') . $delta . ' unit. Baki sekarang ' . $baru . ' unit.');
     } catch (Throwable $ex) {
         if ($pdo->inTransaction()) $pdo->rollBack();
         flash('error', $ex->getMessage());
@@ -99,7 +99,8 @@ admin_header('Stok', 'stock.php');
 </p>
 
 <div class="grid lg:grid-cols-3 gap-4">
-  <form method="post" class="bg-white rounded-xl border p-4 space-y-3 self-start">
+  <form method="post" id="stokForm" class="bg-white rounded-xl border p-4 space-y-3 self-start"
+        data-stok="<?= e(json_encode(array_map('intval', array_column($products, 'stock', 'id')), JSON_FORCE_OBJECT)) ?>">
     <?= csrf_field() ?>
     <h2 class="font-semibold">Tambah atau betulkan stok</h2>
     <?php if (count($products) > 1): ?>
@@ -108,9 +109,10 @@ admin_header('Stok', 'stock.php');
     <?php else: ?><input type="hidden" name="product_id" value="<?= $pilih ?>"><?php endif; ?>
     <div><label class="lbl">Jenis</label><select name="type" id="mtype" class="inp">
       <option value="in">Tambah stok (stok masuk)</option><option value="out">Tolak stok (rosak / sampel)</option><option value="adjust">Betulkan baki (kiraan fizikal)</option></select></div>
-    <div><label class="lbl" id="qlabel">Kuantiti</label><input name="qty" type="number" min="0" inputmode="numeric" class="inp" required></div>
+    <div><label class="lbl" id="qlabel">Kuantiti</label><input name="qty" type="number" min="0" inputmode="numeric" class="inp" required>
+      <p id="pratonton" class="mt-1.5 text-sm text-slate-600" aria-live="polite"></p></div>
     <div><label class="lbl">Catatan <span class="font-normal text-slate-400">(pilihan)</span></label><input name="note" class="inp" maxlength="255" placeholder="cth. Terima 50 botol dari kilang"></div>
-    <button class="btn bg-brand text-white">Simpan</button>
+    <button id="stokSimpan" class="btn bg-brand text-white disabled:opacity-60 disabled:cursor-not-allowed">Simpan</button>
     <p class="text-xs text-slate-500">Jualan ditolak automatik bila pesanan ditanda Dibayar, dan dipulangkan bila pesanan dibatalkan.</p>
   </form>
 
@@ -134,5 +136,62 @@ admin_header('Stok', 'stock.php');
     <div class="px-4 pb-4"><?= admin_pager($total, $page, $per, $keep) ?></div>
   </section>
 </div>
-<script>document.getElementById('mtype').addEventListener('change',function(){document.getElementById('qlabel').textContent=this.value==='adjust'?'Baki sebenar (unit)':'Kuantiti';});</script>
+<script>
+(function () {
+  // Pratonton baki sebelum simpan, dan butang Simpan dikunci selepas ditekan sekali.
+  // Baki di sini dari masa halaman dimuat; pelayan tetap mengira semula baki sebenar.
+  var f = document.getElementById('stokForm');
+  if (!f) return;
+  var stok = JSON.parse(f.dataset.stok || '{}'),
+      prod = f.querySelector('[name=product_id]'), jenis = f.querySelector('[name=type]'),
+      qty = f.querySelector('[name=qty]'), label = document.getElementById('qlabel'),
+      out = document.getElementById('pratonton'), btn = document.getElementById('stokSimpan'),
+      sekat = false;
+
+  function tanda(d) { return (d > 0 ? '+' : d < 0 ? '−' : '') + Math.abs(d); }
+
+  function kemas() {
+    var j = jenis.value, cur = stok[prod.value];
+    label.textContent = j === 'adjust' ? 'Baki sebenar (unit)' : 'Kuantiti';
+    sekat = false;
+    if (cur === undefined) { out.textContent = ''; btn.disabled = false; return; }
+    var t = qty.value.trim(), n = /^\d+$/.test(t) ? parseInt(t, 10) : -1;
+    var sah = j === 'adjust' ? n >= 0 : n > 0;
+    if (!sah) {
+      out.className = 'mt-1.5 text-sm text-slate-600';
+      out.innerHTML = 'Baki sekarang: <b>' + cur + '</b> unit';
+    } else {
+      var baru = j === 'in' ? cur + n : j === 'out' ? cur - n : n;
+      if (baru < 0) {
+        sekat = true;
+        out.className = 'mt-1.5 text-sm font-semibold text-rose-700';
+        out.textContent = 'Tak cukup: baki sekarang cuma ' + cur + ' unit.';
+      } else {
+        out.className = 'mt-1.5 text-sm ' + (baru === cur ? 'text-slate-600' : 'text-emerald-800');
+        out.innerHTML = 'Baki: <b>' + cur + '</b> → <b class="text-base">' + baru + '</b> unit'
+          + (baru === cur ? ' (tiada perubahan)' : ' (' + tanda(baru - cur) + ')');
+      }
+    }
+    btn.disabled = sekat;
+  }
+
+  [prod, jenis].forEach(function (el) { el.addEventListener('change', kemas); });
+  qty.addEventListener('input', kemas);
+
+  f.addEventListener('submit', function (ev) {
+    if (sekat || f.dataset.hantar === '1') { ev.preventDefault(); return; }
+    f.dataset.hantar = '1';
+    btn.disabled = true;
+    btn.textContent = 'Menyimpan…';
+  });
+  // Butang Undur pelayar boleh memulihkan halaman dari cache dalam keadaan terkunci.
+  window.addEventListener('pageshow', function (ev) {
+    if (!ev.persisted) return;
+    delete f.dataset.hantar;
+    btn.textContent = 'Simpan';
+    kemas();
+  });
+  kemas();
+})();
+</script>
 <?php admin_footer();
