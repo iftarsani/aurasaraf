@@ -7,7 +7,8 @@ $admin = require_admin();
 // kelakuan yang dikehendaki.
 $keys = ['shop_name', 'company', 'shop_address', 'shop_email', 'whatsapp', 'whatsapp2', 'notify_email', 'ship_sm', 'ship_ss', 'free_min', 'bank_name', 'bank_acc', 'bank_holder', 'ssm_no', 'not_no', 'mal_no', 'kkliu_no', 'testimonials_show', 'pay_transfer', 'pay_whatsapp', ...array_keys(socials()),
     'spx_sender_name', 'spx_sender_phone', 'spx_sender_address', 'spx_sender_postcode', 'spx_sender_city', 'spx_sender_state',
-    'spx_collect', 'spx_pack_g', 'rate_courier', 'rate_markup', 'jnt_service', 'jnt_paytype'];
+    'spx_collect', 'spx_pack_g', 'rate_courier', 'rate_markup', 'jnt_service', 'jnt_paytype',
+    'owner_show', 'owner_name', 'owner_title', 'owner_side', 'owner_frame'];
 
 if (is_post()) {
     csrf_check();
@@ -88,6 +89,10 @@ Jika anda menerimanya, tetapan e-mel kedai berfungsi.
             if ($k === 'spx_collect') $v = $v === '1' ? '1' : '2';
             if ($k === 'jnt_service') $v = $v === '1' ? '1' : '6';
             if ($k === 'jnt_paytype') $v = $v === 'PP_CASH' ? 'PP_CASH' : 'PP_PM';
+            if ($k === 'owner_show')  $v = $v === '1' ? '1' : '';
+            if ($k === 'owner_side')  $v = $v === 'kiri' ? 'kiri' : 'kanan';
+            if ($k === 'owner_frame') $v = $v === '0' ? '0' : '1';
+            if (in_array($k, ['owner_name', 'owner_title'], true)) $v = mb_substr($v, 0, 60);
             if ($k === 'rate_courier' && !in_array($v, ['spx', 'jnt'], true)) $v = '';
             if ($k === 'spx_sender_state' && $v !== '' && !isset(states()[$v])) $v = '';
             if ($k === 'spx_sender_postcode' && $v !== '' && !preg_match('/^\d{5}$/', $v)) {
@@ -111,6 +116,11 @@ Jika anda menerimanya, tetapan e-mel kedai berfungsi.
             $old = (string)setting('qr_image');
             if ($qr !== '') { if ($old) @unlink(PUBLIC_PATH . '/uploads/' . basename($old)); setting_set('qr_image', $qr); }
             elseif (isset($_POST['remove_qr']) && $old) { @unlink(PUBLIC_PATH . '/uploads/' . basename($old)); setting_set('qr_image', ''); }
+            // Gambar pemilik di hero halaman utama: gambar baharu menggantikan yang lama.
+            $ow  = handle_upload('owner_image', PUBLIC_PATH . '/uploads', MIME_IMAGES, 5 * 1048576);
+            $old = (string)setting('owner_image');
+            if ($ow !== '') { if ($old) @unlink(PUBLIC_PATH . '/uploads/' . basename($old)); setting_set('owner_image', $ow); }
+            elseif (isset($_POST['remove_owner']) && $old) { @unlink(PUBLIC_PATH . '/uploads/' . basename($old)); setting_set('owner_image', ''); }
             flash('success', 'Tetapan disimpan.');
         } catch (RuntimeException $ex) { flash('error', $ex->getMessage()); }
         $ubah = [];
@@ -135,6 +145,31 @@ admin_header('Tetapan', 'settings.php');
     <?= $f('shop_email', 'E-mel dipapar pada invois', 'email', 'kedai@domain.com.my') ?>
     <div class="md:col-span-2"><label class="lbl">Alamat perniagaan <span class="font-normal">(dipapar pada invois/resit)</span></label>
       <textarea name="shop_address" rows="3" maxlength="255" class="inp" placeholder="No 12, Jalan Perusahaan 3&#10;08000 Sungai Petani&#10;Kedah"><?= e($s['shop_address'] ?? '') ?></textarea></div></fieldset>
+  <fieldset class="grid md:grid-cols-2 gap-4" id="pemilik"><legend class="font-semibold mb-2">Gambar pemilik (halaman utama)</legend>
+    <div class="md:col-span-2 flex flex-wrap items-start gap-4">
+      <?php if (!empty($s['owner_image'])): ?>
+        <img src="<?= e(url('uploads/' . rawurlencode($s['owner_image']))) ?>" class="w-28 h-36 object-cover object-top rounded-t-full border-2 border-amber-400 bg-slate-100" alt="Gambar pemilik sekarang">
+      <?php endif; ?>
+      <div class="flex-1 min-w-[14rem] space-y-2">
+        <label class="lbl"><?= empty($s['owner_image']) ? 'Muat naik gambar' : 'Tukar gambar' ?></label>
+        <input type="file" name="owner_image" accept="image/jpeg,image/png,image/webp" class="text-sm">
+        <p class="text-xs text-slate-500">JPG, PNG atau WebP, maksimum 5MB. Gambar menegak (potret) paling cantik. Untuk "Tanpa bingkai", guna PNG yang latarnya sudah dibuang.</p>
+        <?php if (!empty($s['owner_image'])): ?><label class="flex items-center gap-2 text-sm"><input type="checkbox" name="remove_owner"> Buang gambar</label><?php endif; ?>
+      </div>
+    </div>
+    <?= $f('owner_name', 'Nama (bawah gambar)', 'text', 'cth. Puan Aminah') ?><?= $f('owner_title', 'Gelaran', 'text', 'cth. Pengasas') ?>
+    <div><label class="lbl">Kedudukan di skrin komputer</label><select name="owner_side" class="inp">
+      <option value="kanan" <?= ($s['owner_side'] ?? 'kanan') !== 'kiri' ? 'selected' : '' ?>>Sebelah kanan</option>
+      <option value="kiri" <?= ($s['owner_side'] ?? '') === 'kiri' ? 'selected' : '' ?>>Sebelah kiri</option></select>
+      <p class="text-xs text-slate-500 mt-1">Di telefon, gambar dipapar di bawah butang Pesan.</p></div>
+    <div><label class="lbl">Gaya</label><select name="owner_frame" class="inp">
+      <option value="1" <?= ($s['owner_frame'] ?? '1') !== '0' ? 'selected' : '' ?>>Bingkai gerbang emas</option>
+      <option value="0" <?= ($s['owner_frame'] ?? '') === '0' ? 'selected' : '' ?>>Tanpa bingkai (PNG latar dibuang)</option></select></div>
+    <label class="md:col-span-2 flex items-center gap-2 text-sm"><input type="checkbox" name="owner_show" value="1" <?= ($s['owner_show'] ?? '') === '1' ? 'checked' : '' ?>>
+      <b>Papar gambar pemilik di halaman utama</b><?php if (($s['owner_show'] ?? '') === '1' && empty($s['owner_image'])): ?> <span class="text-amber-700">— belum ada gambar</span><?php endif; ?></label>
+    <p class="md:col-span-2 text-xs text-slate-500">Nama dan gelaran sahaja — jangan tulis dakwaan kesihatan di sini (lihat nota Testimoni).
+      <a class="underline" target="_blank" href="<?= e(url('')) ?>">Lihat halaman utama ↗</a></p>
+  </fieldset>
   <fieldset class="grid md:grid-cols-3 gap-4"><legend class="font-semibold mb-2">Media sosial (dipapar di footer bila diisi)</legend>
     <?php foreach (socials() as $k => [$label, $hosts]): ?><?= $f($k, $label, 'url', 'https://www.' . $hosts[0] . '/…') ?><?php endforeach; ?></fieldset>
   <fieldset class="grid md:grid-cols-3 gap-4"><legend class="font-semibold mb-2">Penghantaran</legend>

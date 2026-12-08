@@ -12,6 +12,7 @@ $shopName = setting('shop_name', 'Minyak Aura Saraf');
 $add      = (int)($_GET['add'] ?? 0);   // dari butang "Pesan" di product.php — isi kuantiti 1
 $heroSteps = $hero ? usage_steps($hero['usage_steps']) : [];
 $heroWarn  = $hero ? trim((string)$hero['warning']) : '';
+$owner     = owner_photo();   // Tetapan → Gambar pemilik (null bila mati / tiada gambar)
 
 // Tajuk hero seperti muka depan label: "MINYAK" kecil di atas, nama besar di bawah.
 $tajuk = preg_match('/^(minyak)\s+(.+)$/iu', trim((string)$shopName), $mt) ? [$mt[1], $mt[2]] : ['', $shopName];
@@ -19,7 +20,7 @@ $tajuk = preg_match('/^(minyak)\s+(.+)$/iu', trim((string)$shopName), $mt) ? [$m
 page_head($shopName . ' — minyak urut tradisional 30ml', 'Minyak urut tradisional dengan minyak bidara, minyak kelapa, akar herba, essential oil dan menthol crystal. Pesan terus dalam talian.');
 page_top('<a href="#produk">Produk</a><a href="#label">Bahan</a><a href="#cara">Cara guna</a><a class="keep" href="' . e(url('semak.php')) . '">Semak pesanan</a><a href="#pesan" class="btn btn-sm">Pesan</a>');
 ?>
-<section class="hero">
+<section class="hero<?= $owner ? ' ada-pemilik' : '' ?>">
   <div class="wrap hero-copy">
     <p class="eyebrow"><?= e(setting('company', 'Warisan Maktok Empire')) ?></p>
     <h1><?php if ($tajuk[0] !== ''): ?><span><?= e($tajuk[0]) ?></span> <?php endif; ?><?= e($tajuk[1]) ?></h1>
@@ -31,6 +32,12 @@ page_top('<a href="#produk">Produk</a><a href="#label">Bahan</a><a href="#cara">
     </div>
     <ul class="hero-fakta"><?php if ($hero && $hero['size'] !== ''): ?><li><?= e(mb_strtolower($hero['size'])) ?></li><?php endif; ?><li>Kegunaan luaran sahaja</li></ul>
   </div>
+  <?php if ($owner): $ownerAlt = trim($owner['name'] . ($owner['name'] !== '' && $owner['title'] !== '' ? ', ' : '') . $owner['title']); ?>
+  <figure class="hero-pemilik di-<?= e($owner['side']) ?><?= $owner['frame'] ? ' berbingkai' : '' ?>">
+    <img src="<?= e($owner['src']) ?>" alt="<?= e($ownerAlt !== '' ? $ownerAlt : 'Pemilik ' . setting('company', 'Warisan Maktok Empire')) ?>" decoding="async">
+    <?php if ($owner['name'] !== '' || $owner['title'] !== ''): ?><figcaption><?php if ($owner['name'] !== ''): ?><b><?= e($owner['name']) ?></b><?php endif; ?><?php if ($owner['title'] !== ''): ?><span><?= e($owner['title']) ?></span><?php endif; ?></figcaption><?php endif; ?>
+  </figure>
+  <?php endif; ?>
   <img class="hero-herba" src="<?= e(asset('assets/herba.webp')) ?>" alt="Kelapa, daun bidara, akar kayu dan herba di atas potongan kayu" width="1100" height="403" fetchpriority="high">
 </section>
 

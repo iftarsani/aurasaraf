@@ -510,6 +510,24 @@ function youtube_id(string $raw): string
 }
 
 /**
+ * Gambar pemilik di hero halaman utama (Tetapan → Gambar pemilik). Pulang null
+ * bila suis mati atau tiada gambar. side = 'kanan' | 'kiri' (skrin lebar);
+ * frame = true untuk bingkai gerbang emas, false untuk gambar PNG lutsinar.
+ */
+function owner_photo(): ?array
+{
+    $img = basename((string)setting('owner_image'));
+    if ((string)setting('owner_show') !== '1' || $img === '' || !is_file(PUBLIC_PATH . '/uploads/' . $img)) return null;
+    return [
+        'src'   => url('uploads/' . rawurlencode($img)),
+        'name'  => trim((string)setting('owner_name')),
+        'title' => trim((string)setting('owner_title')),
+        'side'  => setting('owner_side') === 'kiri' ? 'kiri' : 'kanan',
+        'frame' => setting('owner_frame') !== '0',
+    ];
+}
+
+/**
  * Adakah bahagian testimoni dipaparkan di storefront.
  *
  * Dikawal oleh suis `testimonials_show` dalam Tetapan, bukan oleh nombor KKLIU.
