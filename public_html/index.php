@@ -12,7 +12,9 @@ $shopName = setting('shop_name', 'Minyak Aura Saraf');
 $add      = (int)($_GET['add'] ?? 0);   // dari butang "Pesan" di product.php — isi kuantiti 1
 $heroSteps = $hero ? usage_steps($hero['usage_steps']) : [];
 $heroWarn  = $hero ? trim((string)$hero['warning']) : '';
-$owner     = owner_photo();   // Tetapan → Gambar pemilik (null bila mati / tiada gambar)
+// Tetapan → Gambar pemilik (null bila mati / tiada gambar). function_exists: auto-upload ke live
+// menghantar satu fail satu masa, jadi index.php mungkin tiba sebelum helpers.php.
+$owner     = function_exists('owner_photo') ? owner_photo() : null;
 
 // Tajuk hero seperti muka depan label: "MINYAK" kecil di atas, nama besar di bawah.
 $tajuk = preg_match('/^(minyak)\s+(.+)$/iu', trim((string)$shopName), $mt) ? [$mt[1], $mt[2]] : ['', $shopName];
