@@ -153,6 +153,8 @@ details{border-bottom:1px solid var(--garis);padding:1.05rem 0}summary{cursor:po
 
 /* Halaman status pesanan */
 .status-card{background:#fff;border:1px solid var(--garis);border-radius:var(--r);padding:clamp(1.9rem,5vw,2.6rem) clamp(1.4rem,4vw,2.2rem) clamp(1.4rem,4vw,2.2rem);margin:2.2rem 0;box-shadow:inset 0 5px 0 var(--maroon),inset 0 7px 0 var(--emas)}
+/* Halaman polisi: tajuk bahagian dan senarai yang mudah dibaca */
+.polisi h3{margin:1.9rem 0 .5rem}.polisi ul{padding-left:1.2rem;margin:.4rem 0 1rem}.polisi li{margin:.4rem 0}.polisi li::marker{color:var(--emas-tua)}.polisi p{margin:.5rem 0}.polisi .lead{margin-top:1rem}
 .badge{display:inline-block;padding:.3em .9em;border-radius:99px;font-weight:600;font-size:.85rem;background:#fdf0cf;color:#7a520c}.badge.ok{background:#e3f1e6;color:#226338}.badge.bad{background:#f6dcda;color:var(--bahaya)}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:.35rem 1.2rem;margin:1rem 0}.kv dt{color:var(--muted)}.kv dd{margin:0;font-weight:500;overflow-wrap:anywhere}
 table.items{width:100%;border-collapse:collapse;margin:1rem 0}table.items th{font-weight:600}table.items td,table.items th{padding:.55rem 0;border-bottom:1px solid var(--garis);text-align:left}table.items td:last-child,table.items th:last-child{text-align:right}

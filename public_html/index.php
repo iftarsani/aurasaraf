@@ -264,7 +264,7 @@ if (testimonials_enabled() && ($testimoni = testimonials_list())): ?>
 <section class="sec">
   <div class="wrap narrow">
     <h2>Soalan lazim</h2>
-    <details><summary>Berapa lama penghantaran?</summary><p>Pesanan diproses dalam 1–2 hari bekerja selepas bayaran disahkan. Nombor tracking boleh disemak di halaman status pesanan.</p></details>
+    <details><summary>Berapa lama penghantaran?</summary><p>Pesanan diproses dalam 1–2 hari bekerja selepas bayaran disahkan. Nombor tracking boleh disemak di halaman status pesanan. Butiran penuh di <a href="<?= e(url('polisi-penghantaran.php')) ?>">Polisi penghantaran</a>.</p></details>
     <details><summary>Macam mana nak semak status pesanan?</summary><p>Buka halaman <a href="<?= e(url('semak.php')) ?>">Semak pesanan</a>, kemudian isi nombor pesanan dan nombor telefon yang anda guna semasa memesan.</p></details>
     <?php if ($rc = rate_courier()): ?>
     <details><summary>Berapa kos pos?</summary><p>Kos pos dikira ikut kadar <?= e(courier_label($rc)) ?> mengikut poskod dan berat pesanan — jumlahnya dipapar dalam ringkasan sebelum anda hantar pesanan<?php if ((float)setting('free_min', 0) > 0): ?>. Percuma untuk pembelian <?= e(money(setting('free_min'))) ?> ke atas<?php endif; ?>.</p></details>

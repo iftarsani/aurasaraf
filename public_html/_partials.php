@@ -140,6 +140,7 @@ function page_foot(): void
       <?php if ($wa !== ''): ?><a class="foot-link" href="<?= e(wa_link($wa, 'Salam, saya nak tanya pasal Minyak Aura Saraf')) ?>" target="_blank" rel="noopener">WhatsApp <?= e(tel_papar($wa)) ?></a><?php endif; ?>
       <?php if ($wa2 !== ''): ?><a class="foot-link" href="<?= e(wa_link($wa2)) ?>" target="_blank" rel="noopener">WhatsApp <?= e(tel_papar($wa2)) ?></a><?php endif; ?>
       <a class="foot-link" href="<?= e(url('semak.php')) ?>">Semak pesanan</a>
+      <a class="foot-link" href="<?= e(url('polisi-penghantaran.php')) ?>">Polisi penghantaran</a>
     </div>
     <?php if ($sosial = social_links()): ?>
     <div>
