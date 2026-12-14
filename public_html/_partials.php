@@ -140,7 +140,7 @@ function page_foot(): void
       <?php if ($wa !== ''): ?><a class="foot-link" href="<?= e(wa_link($wa, 'Salam, saya nak tanya pasal Minyak Aura Saraf')) ?>" target="_blank" rel="noopener">WhatsApp <?= e(tel_papar($wa)) ?></a><?php endif; ?>
       <?php if ($wa2 !== ''): ?><a class="foot-link" href="<?= e(wa_link($wa2)) ?>" target="_blank" rel="noopener">WhatsApp <?= e(tel_papar($wa2)) ?></a><?php endif; ?>
       <a class="foot-link" href="<?= e(url('semak.php')) ?>">Semak pesanan</a>
-      <a class="foot-link" href="<?= e(url('polisi-penghantaran.php')) ?>">Polisi penghantaran</a>
+      <?php if (function_exists('polisi_ship_on') && polisi_ship_on()): /* function_exists: helpers.php mungkin belum tiba di live */ ?><a class="foot-link" href="<?= e(url('polisi-penghantaran.php')) ?>">Polisi penghantaran</a><?php endif; ?>
     </div>
     <?php if ($sosial = social_links()): ?>
     <div>
@@ -154,3 +154,73 @@ function page_foot(): void
 </footer>
 </body></html>
 <?php }
+
+/**
+ * Teks polisi (format ringkas dari Tetapan) → HTML. Setiap baris satu
+ * perenggan; "## " tajuk, "- " senarai, **tebal**. Setiap baris di-escape
+ * dahulu, jadi HTML yang ditaip di panel admin tidak pernah dijalankan;
+ * hanya token dalam polisi_tokens() diganti dengan HTML kedai.
+ */
+function polisi_html(string $teks): string
+{
+    $wa = (string)setting('whatsapp');
+    $ganti = [
+        '{kedai}'    => e((string)setting('shop_name', 'Minyak Aura Saraf')),
+        '{semak}'    => '<a href="' . e(url('semak.php')) . '">Semak pesanan</a>',
+        '{whatsapp}' => $wa !== '' ? '<a href="' . e(wa_link($wa, 'Salam, saya nak tanya pasal penghantaran pesanan saya.')) . '" target="_blank" rel="noopener">WhatsApp kami</a>' : 'hubungi kami',
+    ];
+    $sebaris = function (string $s) use ($ganti): string {
+        $s = (string)preg_replace('/\*\*(.+?)\*\*/u', '<b>$1</b>', e($s));
+        return strtr($s, $ganti);
+    };
+    $out = ''; $ul = false;
+    foreach (preg_split('/\R/u', $teks) ?: [] as $baris) {
+        $b = trim($baris);
+        $li = preg_match('/^[-•]\s+(.+)$/u', $b, $m) === 1;
+        if ($ul && !$li) { $out .= "</ul>\n"; $ul = false; }
+        if ($b === '') continue;
+        if ($li) {
+            if (!$ul) { $out .= "<ul>\n"; $ul = true; }
+            $out .= '<li>' . $sebaris($m[1]) . "</li>\n";
+        } elseif (preg_match('/^#{1,3}\s*(.+)$/u', $b, $m) === 1) {
+            $out .= '<h3>' . $sebaris($m[1]) . "</h3>\n";
+        } elseif ($b === '{kos_pos}') {
+            $out .= polisi_kos_pos_html();
+        } elseif ($b === '{hubungi}') {
+            $out .= polisi_hubungi_html();
+        } else {
+            $out .= '<p>' . $sebaris($b) . "</p>\n";
+        }
+    }
+    if ($ul) $out .= "</ul>\n";
+    return $out;
+}
+
+/** {kos_pos}: kos pos ikut Tetapan, sama dengan yang dikira di checkout. */
+function polisi_kos_pos_html(): string
+{
+    $rc = rate_courier();
+    if ($rc !== '') {
+        $h = '<p>Kos pos dikira mengikut kadar ' . e(courier_label($rc)) . " berdasarkan poskod dan berat pesanan anda.</p>\n";
+    } else {
+        $h = "<p>Kos pos ialah kadar tetap bagi setiap pesanan:</p>\n<ul>\n"
+           . '<li>Semenanjung Malaysia: <b>' . e(money(setting('ship_sm', 8))) . "</b></li>\n"
+           . '<li>Sabah, Sarawak dan Labuan: <b>' . e(money(setting('ship_ss', 12))) . "</b></li>\n</ul>\n";
+    }
+    $free = (float)setting('free_min', 0);
+    if ($free > 0) $h .= '<p>Pos <b>percuma</b> untuk pembelian ' . e(money($free)) . " ke atas.</p>\n";
+    return $h;
+}
+
+/** {hubungi}: WhatsApp utama, WhatsApp kedua dan e-mel kedai yang diisi di Tetapan. */
+function polisi_hubungi_html(): string
+{
+    $li = [];
+    foreach (['whatsapp', 'whatsapp2'] as $k) {
+        $no = (string)setting($k);
+        if ($no !== '') $li[] = '<a href="' . e(wa_link($no, 'Salam, saya nak tanya pasal penghantaran pesanan saya.')) . '" target="_blank" rel="noopener">WhatsApp ' . e(tel_papar($no)) . '</a>';
+    }
+    $em = trim((string)setting('shop_email'));
+    if ($em !== '') $li[] = 'E-mel: <a href="mailto:' . e($em) . '">' . e($em) . '</a>';
+    return $li ? "<ul>\n<li>" . implode("</li>\n<li>", $li) . "</li>\n</ul>\n" : '';
+}

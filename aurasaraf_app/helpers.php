@@ -548,3 +548,100 @@ function testimonials_list(bool $activeOnly = true): array
     if ($activeOnly) $sql .= ' WHERE is_active = 1';
     return db()->query($sql . ' ORDER BY sort_order, id DESC')->fetchAll();
 }
+
+/* ---------- Polisi penghantaran ---------- */
+/**
+ * Diurus di Tetapan → Polisi penghantaran:
+ *   polisi_ship_show  '1' papar / '0' sembunyi (tiada baris = papar)
+ *   polisi_ship_text  teks yang diedit pemilik ('' = teks asal di bawah)
+ *   polisi_ship_date  Y-m-d, ditukar automatik setiap kali teks berubah
+ * Format teks: setiap baris satu perenggan, "## " tajuk, "- " senarai,
+ * **tebal**. Token diganti dengan nilai Tetapan semasa dipapar (polisi_html()
+ * dalam _partials.php) supaya kos pos dan nombor telefon sentiasa sama
+ * dengan checkout.
+ */
+const POLISI_SHIP_DATE_ASAL = '2026-12-14';
+const POLISI_SHIP_MAX = 20000;   // aksara
+
+function polisi_ship_on(): bool
+{
+    return (string)setting('polisi_ship_show', '1') !== '0';
+}
+
+/** Teks yang dipapar: suntingan pemilik, atau teks asal jika belum diedit. */
+function polisi_ship_text(): string
+{
+    $t = (string)setting('polisi_ship_text');
+    return $t !== '' ? $t : polisi_ship_default();
+}
+
+/** Tarikh "Kemas kini terakhir" dalam Bahasa Melayu, cth. 14 Disember 2026. */
+function polisi_ship_date(): string
+{
+    $d = (string)setting('polisi_ship_date', POLISI_SHIP_DATE_ASAL);
+    $t = strtotime($d) ?: strtotime(POLISI_SHIP_DATE_ASAL);
+    $bulan = ['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'];
+    return (int)date('j', $t) . ' ' . $bulan[(int)date('n', $t) - 1] . ' ' . date('Y', $t);
+}
+
+/** Token yang boleh diguna dalam teks polisi: token => penerangan untuk panel admin. */
+function polisi_tokens(): array
+{
+    return [
+        '{kos_pos}'  => 'kos pos semasa (kadar tetap / kadar kurier / pos percuma) — taip pada baris sendiri',
+        '{hubungi}'  => 'senarai WhatsApp dan e-mel kedai — taip pada baris sendiri',
+        '{semak}'    => 'pautan "Semak pesanan"',
+        '{whatsapp}' => 'pautan "WhatsApp kami" ke WhatsApp utama',
+        '{kedai}'    => 'nama kedai',
+    ];
+}
+
+/** Teks asal. Baris baru dinormalkan ke \n (fail ini disimpan dengan CRLF). */
+function polisi_ship_default(): string
+{
+    return str_replace("\r\n", "\n", <<<'TEKS'
+Setiap pesanan {kedai} dibungkus kemas dan dipos terus ke alamat anda. Berikut cara penghantaran kami berfungsi.
+
+## 1. Kawasan penghantaran
+Kami menghantar ke seluruh Malaysia sahaja: Semenanjung Malaysia, Sabah, Sarawak dan Labuan. Tiada penghantaran ke luar negara.
+
+## 2. Kos penghantaran
+{kos_pos}
+Kos pos dipaparkan dalam **Ringkasan** sebelum anda menghantar pesanan, dan jumlah itu tidak berubah selepas pesanan dibuat.
+
+## 3. Kurier
+Pesanan dihantar melalui Shopee Express (SPX) atau J&T Express. Kami memilih kurier mengikut kawasan dan keadaan semasa; anda tidak perlu memilih.
+
+## 4. Bila pesanan dipos
+- Pesanan disediakan dan dipos dalam **1–2 hari bekerja** selepas bayaran disahkan.
+- Bayaran FPX disahkan secara automatik sebaik bayaran berjaya. Bayaran melalui pindahan bank atau WhatsApp disahkan selepas kami menyemak bayaran anda.
+- Pesanan yang dibayar pada hujung minggu atau cuti umum diproses pada hari bekerja berikutnya.
+- Apabila bungkusan dipos, status pesanan bertukar kepada “Dihantar” dan nombor tracking dipaparkan di halaman status pesanan. Jika anda mengisi e-mel semasa memesan, nombor tracking juga dihantar melalui e-mel.
+- Selepas dipos, masa bungkusan tiba bergantung kepada kurier dan lokasi anda. Kelewatan boleh berlaku pada musim perayaan, cuti umum, cuaca buruk atau gangguan kurier.
+
+## 5. Jejak pesanan anda
+- **Semak pesanan:** tekan {semak} di bahagian atas atau bawah halaman kedai, kemudian isi nombor pesanan (bermula “AS”) dan nombor telefon yang anda guna semasa memesan.
+- **Jejak bungkusan:** halaman status pesanan menunjukkan kurier, nombor tracking dan butang “Jejak parcel” ke laman kurier. Anda juga boleh menyemak terus di laman web kurier dengan nombor tracking itu.
+
+## 6. Alamat salah atau tidak lengkap
+- Pastikan nama, nombor telefon, alamat dan poskod betul sebelum menghantar pesanan. Kurier akan menghubungi nombor telefon yang diberi.
+- Jika anda tersilap alamat, {whatsapp} dengan nombor pesanan anda secepat mungkin, **sebelum bungkusan dipos**, dan kami akan membetulkannya.
+- Selepas dipos, kami tidak dapat menjamin perubahan alamat. Kos penghantaran semula akibat alamat yang salah atau tidak lengkap ditanggung oleh pembeli.
+
+## 7. Penghantaran gagal
+- Jika tiada orang untuk menerima, kurier akan cuba semula atau meninggalkan notis mengikut prosedurnya.
+- Jika bungkusan dipulangkan kepada kami kerana alamat salah, penerima tidak dapat dihubungi atau bungkusan tidak dituntut, kami akan menghubungi anda. Anda boleh memilih sama ada bungkusan dihantar semula (kos penghantaran semula ditanggung oleh pembeli) atau bayaran balik harga barang ditolak kos penghantaran.
+
+## 8. Bungkusan rosak, bocor, tidak lengkap atau hilang
+- Periksa bungkusan semasa menerimanya. Jika kotak luar rosak teruk, ambil gambar sebelum membukanya. Video semasa membuka bungkusan sangat membantu.
+- Laporkan botol pecah, bocor, barang rosak atau tidak lengkap dalam **7 hari** dari tarikh diterima, bersama nombor pesanan dan gambar. Kami akan menghantar barang ganti atau memulangkan bayaran bagi barang yang terjejas.
+- Jika status tracking tidak bergerak selama **7 hari bekerja**, atau kurier mengesahkan bungkusan hilang, maklumkan kami dengan nombor pesanan anda. Kami akan menyiasat bersama kurier dan menghantar barang ganti atau memulangkan bayaran penuh.
+- Jika status menunjukkan bungkusan sudah diterima tetapi anda belum menerimanya, semak dengan jiran atau pengawal keselamatan dahulu, kemudian maklumkan kami dengan nombor pesanan anda dalam tempoh **3 hari**.
+- Bayaran balik dibuat melalui pindahan bank ke akaun yang anda berikan.
+
+## 9. Bantuan pesanan
+Semak status pesanan dan nombor tracking anda bila-bila masa di {semak}. Untuk sebarang pertanyaan, hubungi kami dan sertakan nombor pesanan anda (cth: AS261214ABCD):
+{hubungi}
+TEKS
+    );
+}
