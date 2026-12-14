@@ -116,6 +116,12 @@ Sandbox (`www.billplz-sandbox.com`) and live are separate accounts with separate
 
 The storefront follows the 2026 product label: maroon, gold and parchment tokens at the top of `assets/style.css`. Backgrounds are plain by the owner's choice, with no songket or batik patterns: the pattern printed on the sticker is a Christmas vector (trees, snowflakes) and must not be used. `page_top()`, `label_info()` and `ikon()` live in `public_html/_partials.php`. The ingredient list and storage text in `label_info()` are fixed and must match the printed label; company, address, WhatsApp and the cosmetic notification number (`not_no`) come from settings. The admin panel gets the same colours through the `brand` palette in `admin/_layout.php`.
 
+## Policy pages
+
+`polisi_jenis()` (helpers.php) lists the shop policies: `ship` (`polisi-penghantaran.php`) and `priv` (`polisi-privasi.php`, PDPA 2010). Each has its own form at the bottom of Tetapan (`action=polisi` plus `jenis`) and three settings: `polisi_{j}_show` (`'0'` hides; no row = shown), `polisi_{j}_text` (`''` = the default text in `polisi_ship_default()` / `polisi_priv_default()`; saving text equal to the default stores `''`, so later edits to the default reach shops that never edited it) and `polisi_{j}_date` (set to today whenever the text changes). `polisi_page()` in `_partials.php` renders both pages: visitors get a 404 when a policy is hidden, a logged-in admin sees it with a "Disembunyikan" banner. `polisi_html()` turns the owner's text into HTML: every line is escaped first, `## ` makes a heading, `- ` a list item, `**x**` bold, and only the tokens in `polisi_tokens()` are filled from settings (`{kos_pos}` and `{hubungi}` on their own line). The footer links and the consent line under "Hantar Pesanan" disappear with the switch.
+
+The privacy text states what the code actually collects and who receives it: Billplz, SPX, J&T, the hosting provider, WhatsApp, Google Fonts, the single `ASSESS` session cookie, order IPs, and `order_lookups` purged after 7 days. A change that adds a data flow, a cookie or a third party (analytics, a pixel, a new courier or gateway) must update `polisi_priv_default()` as well.
+
 ## Compliance constraint
 
 The storefront deliberately avoids medical claims and "KKM/MAL/GMP" badges. Do not add such content — NPRA product registration and KKLIU advertising approval would be required first. Registration numbers only appear in the footer when set in settings.

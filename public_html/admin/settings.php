@@ -65,28 +65,32 @@ Jika anda menerimanya, tetapan e-mel kedai berfungsi.
             }
         }
     } elseif (($_POST['action'] ?? '') === 'polisi') {
-        // Borang sendiri: teks polisi panjang, tidak melalui had 255 aksara tetapan biasa.
-        $show = ($_POST['polisi_ship_show'] ?? '') === '1' ? '1' : '0';
-        $teks = trim(str_replace("\r\n", "\n", (string)($_POST['polisi_ship_text'] ?? '')));
-        // Teks yang sama dengan teks asal disimpan sebagai '' supaya kemas kini teks asal dalam kod ikut sekali.
-        if (($_POST['polisi_reset'] ?? '') === '1' || $teks === trim(polisi_ship_default())) $teks = '';
-        if (!mb_check_encoding($teks, 'UTF-8')) {
+        // Satu borang bagi setiap polisi: teks panjang, tidak melalui had 255 aksara tetapan biasa.
+        $pj   = (string)($_POST['jenis'] ?? '');
+        $pd   = polisi_jenis()[$pj] ?? null;
+        $show = ($_POST['polisi_show'] ?? '') === '1' ? '1' : '0';
+        $teks = trim(str_replace("\r\n", "\n", (string)($_POST['polisi_text'] ?? '')));
+        if ($pd === null) {
+            flash('error', 'Polisi tidak dikenali — tidak disimpan.');
+        } elseif (!mb_check_encoding($teks, 'UTF-8')) {
             flash('error', 'Teks polisi mengandungi aksara yang tidak sah — tidak disimpan.');
         } elseif (mb_strlen($teks) > POLISI_SHIP_MAX) {
             flash('error', 'Teks polisi terlalu panjang (maksimum ' . POLISI_SHIP_MAX . ' aksara) — tidak disimpan.');
         } else {
+            // Teks yang sama dengan teks asal disimpan sebagai '' supaya kemas kini teks asal dalam kod ikut sekali.
+            if (($_POST['polisi_reset'] ?? '') === '1' || $teks === trim(polisi_default($pj))) $teks = '';
             $ubah = [];
-            if ($show !== (polisi_ship_on() ? '1' : '0')) {
-                setting_set('polisi_ship_show', $show);
+            if ($show !== (polisi_on($pj) ? '1' : '0')) {
+                setting_set("polisi_{$pj}_show", $show);
                 $ubah[] = $show === '1' ? 'dipaparkan' : 'disembunyikan';
             }
-            if ($teks !== (string)setting('polisi_ship_text')) {
-                setting_set('polisi_ship_text', $teks);
-                setting_set('polisi_ship_date', date('Y-m-d'));
+            if ($teks !== (string)setting("polisi_{$pj}_text")) {
+                setting_set("polisi_{$pj}_text", $teks);
+                setting_set("polisi_{$pj}_date", date('Y-m-d'));
                 $ubah[] = $teks === '' ? 'teks dipulihkan ke teks asal' : 'teks dikemas kini (' . mb_strlen($teks) . ' aksara)';
             }
-            if ($ubah) audit_log('setting.update', 'Polisi penghantaran: ' . implode('; ', $ubah) . '.', 'setting');
-            flash('success', $ubah ? 'Polisi penghantaran disimpan: ' . implode('; ', $ubah) . '.' : 'Tiada perubahan pada polisi penghantaran.');
+            if ($ubah) audit_log('setting.update', $pd['label'] . ': ' . implode('; ', $ubah) . '.', 'setting');
+            flash('success', $ubah ? $pd['label'] . ' disimpan: ' . implode('; ', $ubah) . '.' : 'Tiada perubahan pada ' . mb_strtolower($pd['label']) . '.');
         }
     } elseif (($_POST['action'] ?? '') === 'profile') {
         $nama  = mb_substr(trim((string)($_POST['name'] ?? '')), 0, 100);
@@ -209,7 +213,7 @@ admin_header('Tetapan', 'settings.php');
     <?= $f('rate_markup', 'Markup atas kadar kurier (RM)', 'number', '0') ?>
     <p class="md:col-span-3 text-xs text-slate-500">Kurier utama hanya menentukan harga yang dicaj kepada pembeli — anda tetap boleh hantar setiap pesanan guna mana-mana kurier di halaman pesanan.
       Kadar tetap dipakai bila tiada kurier utama, dan sebagai sandaran bila kurier itu tidak menjawab.
-      Teks polisi untuk pembeli: <a class="underline" href="#polisi">Polisi penghantaran ↓</a></p></fieldset>
+      Teks polisi untuk pembeli: <a class="underline" href="#polisi-ship">Polisi penghantaran ↓</a></p></fieldset>
   <fieldset class="grid md:grid-cols-3 gap-4" id="pengirim"><legend class="font-semibold mb-2">Alamat pengirim (untuk tempahan SPX &amp; J&amp;T)</legend>
     <?= $f('spx_sender_name', 'Nama pengirim') ?><?= $f('spx_sender_phone', 'Telefon pengirim', 'text', '0183775941') ?><?= $f('spx_sender_postcode', 'Poskod pengirim', 'text', '08000') ?>
     <div class="md:col-span-3"><label class="lbl">Alamat pengirim (alamat pickup / pemulangan)</label>
@@ -253,7 +257,8 @@ admin_header('Tetapan', 'settings.php');
     <div class="md:col-span-3"><label class="lbl">Gambar DuitNow QR</label><input type="file" name="qr_image" accept="image/jpeg,image/png,image/webp" class="text-sm">
       <?php if (!empty($s['qr_image'])): ?><div class="flex items-center gap-3 mt-2"><img src="<?= e(url('uploads/' . rawurlencode($s['qr_image']))) ?>" class="w-24 rounded border" alt=""><label class="text-sm"><input type="checkbox" name="remove_qr"> Buang QR</label></div><?php endif; ?></div></fieldset>
   <fieldset class="grid md:grid-cols-3 gap-4"><legend class="font-semibold mb-2">Pematuhan (dipapar di kedai bila diisi)</legend>
-    <?= $f('ssm_no', 'No. SSM') ?><?= $f('not_no', 'No. notifikasi kosmetik (NOT)', 'text', 'NOT…K') ?><?= $f('mal_no', 'No. pendaftaran produk (MAL)') ?><?= $f('kkliu_no', 'No. kelulusan iklan (KKLIU)') ?></fieldset>
+    <?= $f('ssm_no', 'No. SSM') ?><?= $f('not_no', 'No. notifikasi kosmetik (NOT)', 'text', 'NOT…K') ?><?= $f('mal_no', 'No. pendaftaran produk (MAL)') ?><?= $f('kkliu_no', 'No. kelulusan iklan (KKLIU)') ?>
+    <p class="md:col-span-3 text-xs text-slate-500">Nama syarikat, No. SSM dan alamat kedai juga dipapar dalam <a class="underline" href="#polisi-priv">Polisi privasi ↓</a></p></fieldset>
   <fieldset><legend class="font-semibold mb-2">Testimoni</legend>
     <label class="flex items-start gap-2 text-sm">
       <input type="checkbox" name="testimonials_show" value="1" class="mt-1" <?= ($s['testimonials_show'] ?? '') === '1' ? 'checked' : '' ?>>
@@ -327,24 +332,25 @@ admin_header('Tetapan', 'settings.php');
     <button class="btn bg-slate-800 text-white">Tukar</button></form>
 </div></div>
 
-<?php $pAsal = (string)setting('polisi_ship_text') === ''; ?>
-<form method="post" id="polisi" class="bg-white rounded-xl border p-5 space-y-3 mt-4 scroll-mt-20"><?= csrf_field() ?><input type="hidden" name="action" value="polisi">
+<?php foreach (polisi_jenis() as $pj => $pd): $pAsal = (string)setting("polisi_{$pj}_text") === ''; ?>
+<form method="post" id="polisi-<?= e($pj) ?>" class="bg-white rounded-xl border p-5 space-y-3 mt-4 scroll-mt-20"><?= csrf_field() ?><input type="hidden" name="action" value="polisi"><input type="hidden" name="jenis" value="<?= e($pj) ?>">
   <div class="flex flex-wrap items-baseline justify-between gap-2">
-    <h2 class="font-semibold">Polisi penghantaran</h2>
-    <a class="text-sm underline" target="_blank" href="<?= e(url('polisi-penghantaran.php')) ?>">Lihat page ↗</a>
+    <h2 class="font-semibold"><?= e($pd['label']) ?></h2>
+    <a class="text-sm underline" target="_blank" href="<?= e(url($pd['fail'])) ?>">Lihat page ↗</a>
   </div>
-  <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="polisi_ship_show" value="1" class="mt-1" <?= polisi_ship_on() ? 'checked' : '' ?>>
-    <span><b>Papar polisi penghantaran di kedai</b>
-      <span class="block text-slate-500">Pautan muncul di footer dan dalam Soalan lazim. Bila dimatikan, pelawat dapat "Halaman tiada"; admin yang log masuk masih boleh melihatnya.</span></span></label>
-  <p class="text-sm text-slate-600">Kemas kini terakhir: <b><?= e(polisi_ship_date()) ?></b> · <?= $pAsal ? 'teks asal' : 'teks telah diedit' ?>
+  <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="polisi_show" value="1" class="mt-1" <?= polisi_on($pj) ? 'checked' : '' ?>>
+    <span><b>Papar <?= e(mb_strtolower($pd['label'])) ?> di kedai</b>
+      <span class="block text-slate-500"><?= $pj === 'priv' ? 'Pautan muncul di footer dan pada ayat persetujuan di bawah butang Hantar Pesanan.' : 'Pautan muncul di footer dan dalam Soalan lazim.' ?> Bila dimatikan, pelawat dapat "Halaman tiada"; admin yang log masuk masih boleh melihatnya.</span></span></label>
+  <p class="text-sm text-slate-600">Kemas kini terakhir: <b><?= e(polisi_date($pj)) ?></b> · <?= $pAsal ? 'teks asal' : 'teks telah diedit' ?>
     <span class="text-slate-500">— tarikh ini bertukar sendiri setiap kali teks diubah.</span></p>
-  <textarea name="polisi_ship_text" rows="26" maxlength="<?= (int)POLISI_SHIP_MAX ?>" class="inp font-mono text-sm leading-relaxed" spellcheck="false"><?= e(polisi_ship_text()) ?></textarea>
+  <textarea name="polisi_text" rows="26" maxlength="<?= (int)POLISI_SHIP_MAX ?>" class="inp font-mono text-sm leading-relaxed" spellcheck="false"><?= e(polisi_text($pj)) ?></textarea>
   <div class="text-xs text-slate-500 space-y-1">
     <p>Format: setiap baris ialah satu perenggan. <code>## Tajuk</code> untuk tajuk bahagian, <code>- </code> di depan baris untuk senarai, <code>**teks**</code> untuk huruf tebal. HTML tidak dijalankan.</p>
     <p>Token, diganti dengan nilai Tetapan semasa supaya polisi sentiasa sama dengan checkout:</p>
     <ul class="list-disc pl-5"><?php foreach (polisi_tokens() as $tk => $td): ?><li><code><?= e($tk) ?></code> — <?= e($td) ?></li><?php endforeach; ?></ul>
   </div>
   <?php if (!$pAsal): ?><label class="flex items-center gap-2 text-sm"><input type="checkbox" name="polisi_reset" value="1"> Pulihkan teks asal (suntingan di atas dibuang)</label><?php endif; ?>
-  <button class="btn bg-brand text-white">Simpan polisi</button>
+  <button class="btn bg-brand text-white">Simpan <?= e(mb_strtolower($pd['label'])) ?></button>
 </form>
+<?php endforeach; ?>
 <?php admin_footer();

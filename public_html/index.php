@@ -257,7 +257,7 @@ if (testimonials_enabled() && ($testimoni = testimonials_list())): ?>
         </dl>
         <p id="sumHint" class="sum-hint" hidden></p>
         <button type="submit" class="btn btn-lg btn-block" id="submitBtn">Hantar Pesanan</button>
-        <p class="muted center">Dengan menghantar, anda bersetuju maklumat ini digunakan untuk memproses pesanan.</p>
+        <p class="muted center">Dengan menghantar, anda bersetuju maklumat ini digunakan untuk memproses pesanan<?php if (function_exists('polisi_on') && polisi_on('priv')): ?> seperti dalam <a href="<?= e(url('polisi-privasi.php')) ?>" target="_blank">Polisi privasi</a><?php endif; ?>.</p>
       </aside>
     </form>
     <?php endif; ?>

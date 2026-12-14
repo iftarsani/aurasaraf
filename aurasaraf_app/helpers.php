@@ -568,40 +568,71 @@ function testimonials_list(bool $activeOnly = true): array
     return db()->query($sql . ' ORDER BY sort_order, id DESC')->fetchAll();
 }
 
-/* ---------- Polisi penghantaran ---------- */
+/* ---------- Polisi kedai: penghantaran dan privasi ---------- */
 /**
- * Diurus di Tetapan → Polisi penghantaran:
- *   polisi_ship_show  '1' papar / '0' sembunyi (tiada baris = papar)
- *   polisi_ship_text  teks yang diedit pemilik ('' = teks asal di bawah)
- *   polisi_ship_date  Y-m-d, ditukar automatik setiap kali teks berubah
+ * Setiap polisi dalam polisi_jenis() diurus di Tetapan (borangnya sendiri)
+ * dengan tiga tetapan, {j} = kunci polisi:
+ *   polisi_{j}_show  '1' papar / '0' sembunyi (tiada baris = papar)
+ *   polisi_{j}_text  teks yang diedit pemilik ('' = teks asal dalam kod)
+ *   polisi_{j}_date  Y-m-d, ditukar automatik setiap kali teks berubah
  * Format teks: setiap baris satu perenggan, "## " tajuk, "- " senarai,
  * **tebal**. Token diganti dengan nilai Tetapan semasa dipapar (polisi_html()
- * dalam _partials.php) supaya kos pos dan nombor telefon sentiasa sama
- * dengan checkout.
+ * dalam _partials.php) supaya kos pos, nombor telefon dan butiran syarikat
+ * sentiasa sama dengan bahagian lain kedai.
  */
 const POLISI_SHIP_DATE_ASAL = '2026-12-14';
-const POLISI_SHIP_MAX = 20000;   // aksara
+const POLISI_SHIP_MAX = 20000;   // aksara, bagi setiap polisi
 
-function polisi_ship_on(): bool
+/** Polisi yang ada. desc = penerangan meta ({kedai} diganti); wa = mesej WhatsApp yang diisi awal. */
+function polisi_jenis(): array
 {
-    return (string)setting('polisi_ship_show', '1') !== '0';
+    return [
+        'ship' => [
+            'tajuk' => 'Polisi Penghantaran', 'label' => 'Polisi penghantaran', 'fail' => 'polisi-penghantaran.php',
+            'asal'  => POLISI_SHIP_DATE_ASAL,
+            'desc'  => 'Kawasan, kos, kurier dan tempoh penghantaran {kedai}, serta apa yang berlaku jika bungkusan rosak atau hilang.',
+            'wa'    => 'Salam, saya nak tanya pasal penghantaran pesanan saya.',
+        ],
+        'priv' => [
+            'tajuk' => 'Polisi Privasi', 'label' => 'Polisi privasi', 'fail' => 'polisi-privasi.php',
+            'asal'  => '2026-12-14',
+            'desc'  => 'Data peribadi yang {kedai} kumpul semasa anda membeli, tujuannya, kepada siapa ia didedahkan dan hak anda di bawah PDPA 2010.',
+            'wa'    => 'Salam, saya nak tanya pasal data peribadi saya.',
+        ],
+    ];
+}
+
+function polisi_on(string $j): bool
+{
+    return isset(polisi_jenis()[$j]) && (string)setting("polisi_{$j}_show", '1') !== '0';
 }
 
 /** Teks yang dipapar: suntingan pemilik, atau teks asal jika belum diedit. */
-function polisi_ship_text(): string
+function polisi_text(string $j): string
 {
-    $t = (string)setting('polisi_ship_text');
-    return $t !== '' ? $t : polisi_ship_default();
+    $t = (string)setting("polisi_{$j}_text");
+    return $t !== '' ? $t : polisi_default($j);
 }
 
 /** Tarikh "Kemas kini terakhir" dalam Bahasa Melayu, cth. 14 Disember 2026. */
-function polisi_ship_date(): string
+function polisi_date(string $j): string
 {
-    $d = (string)setting('polisi_ship_date', POLISI_SHIP_DATE_ASAL);
-    $t = strtotime($d) ?: strtotime(POLISI_SHIP_DATE_ASAL);
+    $asal = (string)(polisi_jenis()[$j]['asal'] ?? POLISI_SHIP_DATE_ASAL);
+    $t = strtotime((string)setting("polisi_{$j}_date", $asal)) ?: strtotime($asal);
     $bulan = ['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'];
     return (int)date('j', $t) . ' ' . $bulan[(int)date('n', $t) - 1] . ' ' . date('Y', $t);
 }
+
+/** Teks asal polisi dalam kod. */
+function polisi_default(string $j): string
+{
+    return $j === 'priv' ? polisi_priv_default() : polisi_ship_default();
+}
+
+// Nama asal untuk polisi penghantaran; masih dipanggil index.php.
+function polisi_ship_on(): bool { return polisi_on('ship'); }
+function polisi_ship_text(): string { return polisi_text('ship'); }
+function polisi_ship_date(): string { return polisi_date('ship'); }
 
 /** Token yang boleh diguna dalam teks polisi: token => penerangan untuk panel admin. */
 function polisi_tokens(): array
@@ -612,6 +643,9 @@ function polisi_tokens(): array
         '{semak}'    => 'pautan "Semak pesanan"',
         '{whatsapp}' => 'pautan "WhatsApp kami" ke WhatsApp utama',
         '{kedai}'    => 'nama kedai',
+        '{syarikat}' => 'nama syarikat, dengan No. SSM jika diisi',
+        '{alamat}'   => 'alamat kedai dalam satu baris',
+        '{laman}'    => 'nama domain laman web ini',
     ];
 }
 
@@ -661,6 +695,81 @@ Pesanan dihantar melalui Shopee Express (SPX) atau J&T Express. Kami memilih kur
 ## 9. Bantuan pesanan
 Semak status pesanan dan nombor tracking anda bila-bila masa di {semak}. Untuk sebarang pertanyaan, hubungi kami dan sertakan nombor pesanan anda (cth: AS261214ABCD):
 {hubungi}
+TEKS
+    );
+}
+
+/** Teks asal polisi privasi (PDPA 2010). Baris baru dinormalkan ke \n. */
+function polisi_priv_default(): string
+{
+    return str_replace("\r\n", "\n", <<<'TEKS'
+Notis ini menerangkan bagaimana kami mengumpul, menggunakan dan melindungi data peribadi anda apabila anda melayari dan membeli di {laman}, selaras dengan Akta Perlindungan Data Peribadi 2010 (PDPA).
+
+## 1. Siapa kami
+Pengguna data ialah **{syarikat}** (“kami”), yang menjalankan kedai {kedai}. Alamat: {alamat}.
+
+## 2. Data yang kami kumpul
+Kami hanya mengumpul data yang perlu untuk memproses dan menghantar pesanan anda. Anda memberikannya sendiri semasa membuat pesanan:
+- **Nama penuh, no. telefon dan alamat penghantaran** (alamat, poskod, bandar, negeri): wajib. Tanpa data ini kami tidak dapat menghantar pesanan anda.
+- **E-mel:** pilihan, untuk resit dan makluman pesanan. Jika tidak diisi, anda tidak menerima e-mel daripada kami, tetapi status pesanan masih boleh disemak di {semak}.
+- **Nota:** pilihan, apa sahaja yang anda tulis dalam ruangan Nota semasa memesan.
+- **Butiran pesanan:** produk, kuantiti, jumlah, nombor pesanan, status pesanan dan penghantaran, kurier dan nombor tracking.
+- **Bayaran:** cara bayaran yang dipilih. Bagi FPX: nombor bil, status dan jumlah bayaran daripada gerbang pembayaran Billplz. Bagi pindahan bank atau DuitNow QR: resit bayaran yang anda muat naik.
+- **WhatsApp:** jika anda menghubungi kami atau membuat pesanan melalui WhatsApp, nombor telefon dan mesej anda.
+- **Data teknikal:** alamat IP semasa anda membuat pesanan dan menyemak pesanan, untuk mengehadkan cubaan berulang dan mencegah penyalahgunaan.
+Kami tidak menerima dan tidak menyimpan nombor kad, nama pengguna atau kata laluan perbankan, TAC atau OTP anda. Butiran itu dimasukkan terus di halaman bank anda melalui Billplz.
+
+## 3. Tujuan penggunaan
+- Memproses pesanan dan bayaran, termasuk mengesahkan bayaran dan membuat bayaran balik;
+- Membungkus dan menghantar pesanan, dan memberi nombor tracking;
+- Menghantar resit dan makluman pesanan melalui e-mel (jika diisi) atau WhatsApp;
+- Menjawab pertanyaan, aduan, pemulangan dan tuntutan;
+- Mencegah penipuan dan penyalahgunaan, serta menjaga keselamatan laman web;
+- Mematuhi kewajipan undang-undang, termasuk rekod perakaunan dan cukai.
+Kami tidak menjual data anda dan tidak menggunakannya untuk pemasaran tanpa persetujuan anda.
+
+## 4. Kepada siapa data didedahkan
+Kami berkongsi data hanya setakat yang perlu dengan pihak yang membantu kami menjalankan kedai ini:
+- **Billplz** (gerbang pembayaran FPX): nombor pesanan, jumlah, nama, no. telefon dan e-mel, untuk memproses bayaran;
+- **Shopee Express (SPX) dan J&T Express** (kurier): nama, no. telefon dan alamat penghantaran, untuk label dan penghantaran;
+- **Penyedia hosting** laman web dan e-mel kami: menempatkan laman web dan pangkalan data, dan menghantar e-mel pesanan;
+- **WhatsApp:** perbualan anda dengan kami, jika anda menggunakan WhatsApp;
+- **Google Fonts:** pelayar anda memuat fon laman ini dari pelayan Google, yang menerima alamat IP anda. Tiada data pesanan dihantar kepada Google;
+- Pihak berkuasa, jika dikehendaki oleh undang-undang.
+Sesetengah penyedia ini, seperti Google dan WhatsApp, memproses data di luar Malaysia. Kami hanya menggunakan penyedia yang mempunyai langkah perlindungan data yang munasabah, seperti yang dikehendaki PDPA.
+
+## 5. Tempoh simpanan
+- Data pesanan, termasuk resit bayaran, disimpan selama **7 tahun** dari tarikh pesanan untuk tujuan perakaunan, cukai dan pertikaian, kemudian dipadam atau dijadikan tanpa nama.
+- Rekod semakan pesanan (alamat IP, dan no. telefon dalam bentuk kod sehala) dipadam secara berkala selepas 7 hari.
+- Salinan sandaran pangkalan data disimpan untuk tempoh terhad dan digantikan dengan salinan yang lebih baharu.
+
+## 6. Keselamatan
+- Semua sambungan ke laman web disulitkan (HTTPS).
+- Akses kepada data pesanan terhad kepada pemilik dan kakitangan kedai yang log masuk ke panel admin, dan setiap perubahan direkodkan dalam log audit.
+- Resit bayaran disimpan di luar folder awam laman web dan hanya boleh dibuka oleh admin.
+- Semak pesanan memerlukan nombor pesanan **dan** no. telefon yang digunakan semasa memesan, tidak mendedahkan sama ada sesuatu no. telefon pernah membeli, dan cubaan berulang dihadkan.
+- Jika berlaku pelanggaran data yang menjejaskan anda, kami akan memaklumkan Pesuruhjaya Perlindungan Data Peribadi dan anda seperti yang dikehendaki undang-undang.
+
+## 7. Kuki
+- Kedai ini tidak menggunakan kuki pengiklanan atau penjejak pihak ketiga, dan tidak memaparkan iklan.
+- Kami menggunakan satu kuki sesi yang perlu untuk keselamatan borang pesanan dan semakan pesanan. Kuki ini hanya mengandungi kod rawak, bukan data peribadi anda, dan dipadam apabila pelayar ditutup.
+- Jika video testimoni dipaparkan, video itu dimuat dari YouTube dalam mod privasi dipertingkat. YouTube mungkin menyimpan data apabila anda memainkan video tersebut.
+
+## 8. Hak anda
+Di bawah PDPA anda berhak:
+- meminta akses kepada data peribadi anda yang kami simpan;
+- meminta pembetulan data yang tidak tepat, tidak lengkap atau lapuk;
+- menarik balik persetujuan atau mengehadkan pemprosesan (ini mungkin menyebabkan kami tidak dapat memproses atau menghantar pesanan);
+- meminta data anda dipindahkan kepada pihak lain, setakat yang dibenarkan undang-undang.
+Hantar permintaan melalui {whatsapp} atau secara bertulis ke alamat di bahagian 1, bersama nombor pesanan anda. Untuk melindungi anda, kami akan mengesahkan identiti anda (contohnya dengan no. telefon yang digunakan semasa membeli) sebelum memberi atau mengubah data. Kami akan membalas dalam tempoh 21 hari.
+
+## 9. Pertanyaan dan aduan
+Semak status pesanan anda bila-bila masa di {semak}. Untuk pertanyaan atau aduan tentang data peribadi anda, hubungi kami dan sertakan nombor pesanan anda (cth: AS261214ABCD):
+{hubungi}
+Alamat: {syarikat}, {alamat}.
+
+## 10. Perubahan notis ini
+Kami boleh mengemas kini notis ini. Tarikh “Kemas kini terakhir” di atas akan diubah. Jika notis ini diterjemahkan, versi Bahasa Melayu terpakai.
 TEKS
     );
 }

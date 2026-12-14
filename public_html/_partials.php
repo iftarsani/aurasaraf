@@ -140,7 +140,8 @@ function page_foot(): void
       <?php if ($wa !== ''): ?><a class="foot-link" href="<?= e(wa_link($wa, 'Salam, saya nak tanya pasal Minyak Aura Saraf')) ?>" target="_blank" rel="noopener">WhatsApp <?= e(tel_papar($wa)) ?></a><?php endif; ?>
       <?php if ($wa2 !== ''): ?><a class="foot-link" href="<?= e(wa_link($wa2)) ?>" target="_blank" rel="noopener">WhatsApp <?= e(tel_papar($wa2)) ?></a><?php endif; ?>
       <a class="foot-link" href="<?= e(url('semak.php')) ?>">Semak pesanan</a>
-      <?php if (function_exists('polisi_ship_on') && polisi_ship_on()): /* function_exists: helpers.php mungkin belum tiba di live */ ?><a class="foot-link" href="<?= e(url('polisi-penghantaran.php')) ?>">Polisi penghantaran</a><?php endif; ?>
+      <?php foreach (function_exists('polisi_jenis') ? polisi_jenis() : [] as $pj => $pd): /* function_exists: helpers.php mungkin belum tiba di live */
+        if (polisi_on($pj)): ?><a class="foot-link" href="<?= e(url($pd['fail'])) ?>"><?= e($pd['label']) ?></a><?php endif; endforeach; ?>
     </div>
     <?php if ($sosial = social_links()): ?>
     <div>
@@ -159,15 +160,25 @@ function page_foot(): void
  * Teks polisi (format ringkas dari Tetapan) → HTML. Setiap baris satu
  * perenggan; "## " tajuk, "- " senarai, **tebal**. Setiap baris di-escape
  * dahulu, jadi HTML yang ditaip di panel admin tidak pernah dijalankan;
- * hanya token dalam polisi_tokens() diganti dengan HTML kedai.
+ * hanya token dalam polisi_tokens() diganti dengan HTML kedai. $j memilih
+ * mesej WhatsApp yang diisi awal (polisi_jenis()).
  */
-function polisi_html(string $teks): string
+function polisi_html(string $teks, string $j = 'ship'): string
 {
-    $wa = (string)setting('whatsapp');
+    $wa  = (string)setting('whatsapp');
+    $msg = (string)(polisi_jenis()[$j]['wa'] ?? '');
+    $ssm = trim((string)setting('ssm_no'));
+    // Alamat berbilang baris di Tetapan → satu baris; titik akhir dibuang kerana teks polisi meletakkan tanda bacaannya sendiri.
+    $baris  = array_filter(array_map(fn($b) => rtrim(trim($b), ','), preg_split('/\R/u', (string)setting('shop_address')) ?: []), 'strlen');
+    $alamat = rtrim(implode(', ', $baris), '. ');
+    $host   = (string)preg_replace('/^www\./i', '', (string)parse_url(url(), PHP_URL_HOST));
     $ganti = [
         '{kedai}'    => e((string)setting('shop_name', 'Minyak Aura Saraf')),
+        '{syarikat}' => e((string)setting('company', 'Warisan Maktok Empire')) . ($ssm !== '' ? ' (No. SSM ' . e($ssm) . ')' : ''),
+        '{alamat}'   => $alamat !== '' ? e($alamat) : '—',
+        '{laman}'    => e($host),
         '{semak}'    => '<a href="' . e(url('semak.php')) . '">Semak pesanan</a>',
-        '{whatsapp}' => $wa !== '' ? '<a href="' . e(wa_link($wa, 'Salam, saya nak tanya pasal penghantaran pesanan saya.')) . '" target="_blank" rel="noopener">WhatsApp kami</a>' : 'hubungi kami',
+        '{whatsapp}' => $wa !== '' ? '<a href="' . e(wa_link($wa, $msg)) . '" target="_blank" rel="noopener">WhatsApp kami</a>' : 'hubungi kami',
     ];
     $sebaris = function (string $s) use ($ganti): string {
         $s = (string)preg_replace('/\*\*(.+?)\*\*/u', '<b>$1</b>', e($s));
@@ -187,7 +198,7 @@ function polisi_html(string $teks): string
         } elseif ($b === '{kos_pos}') {
             $out .= polisi_kos_pos_html();
         } elseif ($b === '{hubungi}') {
-            $out .= polisi_hubungi_html();
+            $out .= polisi_hubungi_html($msg);
         } else {
             $out .= '<p>' . $sebaris($b) . "</p>\n";
         }
@@ -213,14 +224,54 @@ function polisi_kos_pos_html(): string
 }
 
 /** {hubungi}: WhatsApp utama, WhatsApp kedua dan e-mel kedai yang diisi di Tetapan. */
-function polisi_hubungi_html(): string
+function polisi_hubungi_html(string $msg = ''): string
 {
     $li = [];
     foreach (['whatsapp', 'whatsapp2'] as $k) {
         $no = (string)setting($k);
-        if ($no !== '') $li[] = '<a href="' . e(wa_link($no, 'Salam, saya nak tanya pasal penghantaran pesanan saya.')) . '" target="_blank" rel="noopener">WhatsApp ' . e(tel_papar($no)) . '</a>';
+        if ($no !== '') $li[] = '<a href="' . e(wa_link($no, $msg)) . '" target="_blank" rel="noopener">WhatsApp ' . e(tel_papar($no)) . '</a>';
     }
     $em = trim((string)setting('shop_email'));
     if ($em !== '') $li[] = 'E-mel: <a href="mailto:' . e($em) . '">' . e($em) . '</a>';
     return $li ? "<ul>\n<li>" . implode("</li>\n<li>", $li) . "</li>\n</ul>\n" : '';
+}
+
+/**
+ * Halaman awam satu polisi (polisi-penghantaran.php, polisi-privasi.php).
+ * Bila disembunyikan di Tetapan, pelawat dapat 404 tetapi admin yang log
+ * masuk masih nampak page itu (dengan amaran) supaya boleh semak sebelum
+ * memaparkannya semula.
+ */
+function polisi_page(string $j): void
+{
+    $p = polisi_jenis()[$j];
+    $kedai = (string)setting('shop_name', 'Minyak Aura Saraf');
+    $papar = polisi_on($j);
+    if (!$papar && !admin_current()) {
+        http_response_code(404);
+        page_head('Halaman tiada — ' . $kedai);
+        page_top(); ?>
+<main class="wrap narrow">
+  <div class="status-card">
+    <h2>Halaman tiada</h2>
+    <p class="lead">Halaman ini tidak tersedia buat masa ini. Untuk sebarang pertanyaan, hubungi kami melalui WhatsApp.</p>
+    <p><a href="<?= e(url()) ?>">← Kembali ke kedai</a></p>
+  </div>
+</main>
+<?php   page_foot();
+        return;
+    }
+    page_head($p['tajuk'] . ' — ' . $kedai, str_replace('{kedai}', $kedai, $p['desc']));
+    page_top('<a class="keep" href="' . e(url('semak.php')) . '">Semak pesanan</a><a href="' . e(url()) . '#pesan" class="btn btn-sm">Pesan</a>'); ?>
+<main class="wrap narrow">
+  <?php if (!$papar): ?><div class="alert"><p><b>Disembunyikan.</b> Pelawat tidak nampak page ini; anda nampak kerana log masuk sebagai admin. Paparkan semula di Tetapan → <?= e($p['label']) ?>.</p></div><?php endif; ?>
+  <article class="status-card polisi">
+    <p class="eyebrow">Polisi</p>
+    <h2><?= e($p['tajuk']) ?></h2>
+    <p class="muted">Kemas kini terakhir: <?= e(polisi_date($j)) ?></p>
+    <?= polisi_html(polisi_text($j), $j) ?>
+    <p><a href="<?= e(url()) ?>">← Kembali ke kedai</a></p>
+  </article>
+</main>
+<?php page_foot();
 }
