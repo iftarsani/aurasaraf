@@ -31,5 +31,5 @@ if (!$found) { echo json_encode(['fee' => null]); exit; }
 
 // Tanpa poskod sah, kurier tidak boleh dianggar: pulangkan kadar tetap sebagai paparan sementara.
 if (!preg_match('/^\d{5}$/', $postcode)) $postcode = '';
-[$fee, $src] = shipping_calc($state, $postcode, $city, $subtotal, order_weight_g($found));
+[$fee, $src] = shipping_calc($state, $postcode, $city, $subtotal, order_weight_g($found), array_sum($found));
 echo json_encode(['fee' => $fee, 'source' => $src, 'needPostcode' => $postcode === '' && rate_courier() !== '']);

@@ -5,7 +5,7 @@ $admin = require_admin();
 // Nota: testimonials_show ialah checkbox — bila tidak ditanda ia langsung tidak
 // dihantar, jadi gelung di bawah menyimpannya sebagai '' iaitu MATI. Itu memang
 // kelakuan yang dikehendaki.
-$keys = ['shop_name', 'company', 'shop_address', 'shop_email', 'whatsapp', 'whatsapp2', 'notify_email', 'ship_sm', 'ship_ss', 'free_min', 'bank_name', 'bank_acc', 'bank_holder', 'ssm_no', 'not_no', 'mal_no', 'kkliu_no', 'testimonials_show', 'pay_transfer', 'pay_whatsapp', ...array_keys(socials()),
+$keys = ['shop_name', 'company', 'shop_address', 'shop_email', 'whatsapp', 'whatsapp2', 'notify_email', 'ship_sm', 'ship_ss', 'free_min', 'free_qty', 'bank_name', 'bank_acc', 'bank_holder', 'ssm_no', 'not_no', 'mal_no', 'kkliu_no', 'testimonials_show', 'pay_transfer', 'pay_whatsapp', ...array_keys(socials()),
     'spx_sender_name', 'spx_sender_phone', 'spx_sender_address', 'spx_sender_postcode', 'spx_sender_city', 'spx_sender_state',
     'spx_collect', 'spx_pack_g', 'rate_courier', 'rate_markup', 'jnt_service', 'jnt_paytype',
     'owner_show', 'owner_name', 'owner_title', 'owner_side', 'owner_frame'];
@@ -110,6 +110,7 @@ Jika anda menerimanya, tetapan e-mel kedai berfungsi.
             $v = mb_substr(trim((string)($_POST[$k] ?? '')), 0, 255);
             if (in_array($k, ['ship_sm', 'ship_ss', 'free_min', 'rate_markup'], true)) $v = (string)max(0, round((float)$v, 2));
             if ($k === 'spx_pack_g')  $v = (string)max(0, min(5000, (int)$v));
+            if ($k === 'free_qty')    $v = (string)max(0, min(99, (int)$v));   // 0 = tiada
             if ($k === 'spx_collect') $v = $v === '1' ? '1' : '2';
             if ($k === 'jnt_service') $v = $v === '1' ? '1' : '6';
             if ($k === 'jnt_paytype') $v = $v === 'PP_CASH' ? 'PP_CASH' : 'PP_PM';
@@ -198,6 +199,10 @@ admin_header('Tetapan', 'settings.php');
     <?php foreach (socials() as $k => [$label, $hosts]): ?><?= $f($k, $label, 'url', 'https://www.' . $hosts[0] . '/…') ?><?php endforeach; ?></fieldset>
   <fieldset class="grid md:grid-cols-3 gap-4"><legend class="font-semibold mb-2">Penghantaran</legend>
     <?= $f('ship_sm', 'Semenanjung (RM)', 'number') ?><?= $f('ship_ss', 'Sabah/Sarawak/Labuan (RM)', 'number') ?><?= $f('free_min', 'Pos percuma bila beli ≥ RM (0 = tiada)', 'number') ?>
+    <div><label class="lbl">Pos percuma bila beli ≥ botol</label><select name="free_qty" class="inp">
+      <?php $fq = (int)($s['free_qty'] ?? 0); foreach (array_unique(array_merge(range(0, 10), [$fq])) as $n): ?>
+        <option value="<?= (int)$n ?>" <?= $fq === (int)$n ? 'selected' : '' ?>><?= $n === 0 ? 'Tiada' : ($n === 1 ? '1 botol (semua pesanan percuma pos)' : (int)$n . ' botol atau lebih') ?></option><?php endforeach; ?></select>
+      <p class="text-xs text-slate-500 mt-1">Dikira ikut jumlah botol dalam satu pesanan. Jika kedua-dua diisi, pos percuma bila salah satu dicapai.</p></div>
     <div class="md:col-span-2"><label class="lbl">Kos pos di checkout</label><select name="rate_courier" class="inp">
       <?php foreach (['' => 'Kadar tetap di atas', 'spx' => 'Ikut kadar SPX Express (poskod + berat)', 'jnt' => 'Ikut kadar J&T Express (poskod + berat)'] as $rk => $rl): ?>
         <option value="<?= e($rk) ?>" <?= ($s['rate_courier'] ?? '') === $rk ? 'selected' : '' ?>><?= e($rl) ?></option><?php endforeach; ?></select></div>
@@ -300,6 +305,7 @@ admin_header('Tetapan', 'settings.php');
   <div class="bg-white rounded-xl border p-5 text-sm space-y-1">
     <h2 class="font-semibold mb-1">Kos pos di checkout</h2>
     <p>Sekarang: <b><?= ($rc = rate_courier()) !== '' ? 'Ikut kadar ' . e(courier_label($rc)) : 'Kadar tetap' ?></b></p>
+    <p>Pos percuma: <b><?= ship_free_text() !== '' ? e(ship_free_text()) : 'tiada' ?></b></p>
     <?php if (($s['rate_courier'] ?? '') !== '' && $rc === ''): ?><p class="text-xs text-rose-700">Kurier yang dipilih belum diset sepenuhnya — kadar tetap digunakan.</p><?php endif; ?>
   </div>
   <form method="post" class="bg-white rounded-xl border p-5 space-y-3"><?= csrf_field() ?><input type="hidden" name="action" value="profile">

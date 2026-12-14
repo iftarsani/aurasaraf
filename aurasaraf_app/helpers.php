@@ -129,6 +129,26 @@ function ship_sender_ready(): bool
 }
 
 /**
+ * Pos percuma bila jumlah ≥ free_min (RM) ATAU bilangan botol ≥ free_qty
+ * (Tetapan → Penghantaran; 0 = tiada). $qty = jumlah unit semua produk.
+ */
+function ship_free(float $subtotal, int $qty): bool
+{
+    $freeMin = (float)setting('free_min', 0);
+    $freeQty = (int)setting('free_qty', 0);
+    return ($freeMin > 0 && $subtotal >= $freeMin) || ($freeQty > 0 && $qty >= $freeQty);
+}
+
+/** Ayat tawaran pos percuma untuk pembeli, cth. "3 botol atau RM100.00 ke atas"; '' bila tiada. */
+function ship_free_text(): string
+{
+    $bah = [];
+    if (($q = (int)setting('free_qty', 0)) > 0) $bah[] = $q . ' botol';
+    if (($m = (float)setting('free_min', 0)) > 0) $bah[] = money($m);
+    return $bah ? implode(' atau ', $bah) . ' ke atas' : '';
+}
+
+/**
  * Kurier utama untuk kadar pos di checkout: 'spx' | 'jnt', atau '' (kadar tetap)
  * bila tidak dipilih atau kurier itu belum diset sepenuhnya.
  */
@@ -158,17 +178,16 @@ function quote_cache_put(string $courier, string $postcode, int $grams, float $f
 
 /**
  * Kos pos untuk pesanan: [RM, sumber] dengan sumber 'free' | 'spx' | 'jnt' | 'flat'.
- * Pos percuma (free_min) didahulukan. Bila kurier utama dipilih, anggaran kurier
+ * Pos percuma (free_min atau free_qty, lihat ship_free()) didahulukan. Bila kurier utama dipilih, anggaran kurier
  * itu + markup kedai digunakan; jika kurier gagal atau tidak menjawab, kadar
  * tetap SM/SS diguna supaya checkout tidak pernah tersekat kerana kurier.
  * Dipanggil oleh checkout.php (yang dicaj) dan shipping-quote.php (yang
  * dipapar) — kedua-duanya mesti melalui fungsi ini supaya angkanya sama.
  */
-function shipping_calc(string $state, string $postcode, string $city, float $subtotal, int $grams): array
+function shipping_calc(string $state, string $postcode, string $city, float $subtotal, int $grams, int $qty = 0): array
 {
     $region  = states()[$state] ?? 'SM';
-    $freeMin = (float)setting('free_min', 0);
-    if ($freeMin > 0 && $subtotal >= $freeMin) return [0.0, 'free'];
+    if (ship_free($subtotal, $qty)) return [0.0, 'free'];
     $c = rate_courier();
     if ($c !== '') {
         $q = $c === 'spx' ? spx_quote($postcode, $state, $city, $grams, $subtotal) : jnt_quote($postcode, $state, $city, $grams, $subtotal);

@@ -207,8 +207,8 @@ function polisi_kos_pos_html(): string
            . '<li>Semenanjung Malaysia: <b>' . e(money(setting('ship_sm', 8))) . "</b></li>\n"
            . '<li>Sabah, Sarawak dan Labuan: <b>' . e(money(setting('ship_ss', 12))) . "</b></li>\n</ul>\n";
     }
-    $free = (float)setting('free_min', 0);
-    if ($free > 0) $h .= '<p>Pos <b>percuma</b> untuk pembelian ' . e(money($free)) . " ke atas.</p>\n";
+    $free = function_exists('ship_free_text') ? ship_free_text() : '';   // bilangan botol dan/atau RM
+    if ($free !== '') $h .= '<p>Pos <b>percuma</b> untuk pembelian ' . e($free) . ".</p>\n";
     return $h;
 }
 

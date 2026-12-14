@@ -13,13 +13,13 @@
 
   var form = document.getElementById('orderForm');
   if (!form) return;
-  var cfg = window.SHOP || { shipSM: 8, shipSS: 12, freeMin: 0 };
+  var cfg = window.SHOP || { shipSM: 8, shipSS: 12, freeMin: 0, freeQty: 0 };
   var items = [].slice.call(form.querySelectorAll('.pitem'));
   var state = document.getElementById('state');
   var rm = function (n) { return 'RM' + n.toFixed(2); };
 
   function recalc() {
-    var sub = 0, html = '';
+    var sub = 0, cnt = 0, html = '';
     items.forEach(function (el) {
       var input = el.querySelector('input[type=number]');
       var max = parseInt(el.dataset.stock, 10) || 0;
@@ -29,13 +29,17 @@
       if (q > 0) {
         var line = q * parseFloat(el.dataset.price);
         sub += line;
+        cnt += q;
         html += '<p><span>' + q + ' × ' + el.dataset.name.replace(/</g, '&lt;') + '</span><b>' + rm(line) + '</b></p>';
       }
     });
     var opt = state.options[state.selectedIndex];
     var region = opt ? opt.getAttribute('data-region') : null;
     var ship = null;
-    if (region) ship = (cfg.freeMin > 0 && sub >= cfg.freeMin) ? 0 : (region === 'SS' ? cfg.shipSS : cfg.shipSM);
+    // Pos percuma: sama seperti ship_free() di server (RM minimum ATAU bilangan botol).
+    var free = (cfg.freeMin > 0 && sub >= cfg.freeMin) || (cfg.freeQty > 0 && cnt >= cfg.freeQty);
+    if (region) ship = free ? 0 : (region === 'SS' ? cfg.shipSS : cfg.shipSM);
+    showHint(cnt, free);
     document.getElementById('sumItems').innerHTML = html || '<p class="muted">Belum ada produk dipilih.</p>';
     document.getElementById('sumSub').textContent = rm(sub);
     lastSub = sub;
@@ -46,6 +50,16 @@
   }
 
   var lastSub = 0, quoteTimer = null, quoteSeq = 0;
+  // Petunjuk di bawah Ringkasan: berapa botol lagi untuk pos percuma.
+  function showHint(cnt, free) {
+    var el = document.getElementById('sumHint');
+    if (!el) return;
+    var lagi = cfg.freeQty > 0 ? cfg.freeQty - cnt : 0;
+    if (free && cnt > 0) el.textContent = 'Tahniah! Pesanan ini layak pos PERCUMA.';
+    else if (lagi > 0 && cnt > 0) el.textContent = 'Tambah ' + lagi + ' botol lagi untuk pos PERCUMA.';
+    else { el.hidden = true; return; }
+    el.hidden = false;
+  }
   function showShip(ship, text) {
     document.getElementById('sumShip').textContent = text || (ship === 0 ? 'PERCUMA' : rm(ship));
     var total = lastSub + (ship || 0);

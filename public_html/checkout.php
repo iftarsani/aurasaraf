@@ -67,7 +67,7 @@ if ($errors) back_with($errors);
 
 $region   = states()[$state];
 // Kadar tetap atau SPX — dikira semula di server, sama seperti shipping-quote.php.
-[$shipping] = shipping_calc($state, $postcode, $city, $subtotal, order_weight_g($wanted));
+[$shipping] = shipping_calc($state, $postcode, $city, $subtotal, order_weight_g($wanted), array_sum($wanted));
 $total    = round($subtotal + $shipping, 2);
 
 // Resit (hanya untuk transfer) — disimpan di luar web root

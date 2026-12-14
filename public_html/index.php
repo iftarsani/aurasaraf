@@ -178,6 +178,8 @@ if (testimonials_enabled() && ($testimoni = testimonials_list())): ?>
 <section id="pesan" class="sec sec-paper">
   <div class="wrap">
     <h2>Pesan sekarang</h2>
+    <?php $freeTxt = function_exists('ship_free_text') ? ship_free_text() : ''; /* function_exists: helpers.php mungkin belum tiba di live */ ?>
+    <?php if ($freeTxt !== ''): ?><p class="free-ship">Pos <b>PERCUMA</b> untuk pembelian <?= e($freeTxt) ?></p><?php endif; ?>
     <?php if ($errors): ?><div class="alert"><?php foreach ($errors as $er): ?><p><?= e($er) ?></p><?php endforeach; ?></div><?php endif; ?>
     <?php if (!$products): ?><p class="lead">Produk belum tersedia. Sila hubungi kami melalui WhatsApp.</p><?php else: ?>
 
@@ -253,6 +255,7 @@ if (testimonials_enabled() && ($testimoni = testimonials_list())): ?>
           <div><dt>Penghantaran</dt><dd id="sumShip">Pilih negeri</dd></div>
           <div class="grand"><dt>Jumlah</dt><dd id="sumTotal">RM0.00</dd></div>
         </dl>
+        <p id="sumHint" class="sum-hint" hidden></p>
         <button type="submit" class="btn btn-lg btn-block" id="submitBtn">Hantar Pesanan</button>
         <p class="muted center">Dengan menghantar, anda bersetuju maklumat ini digunakan untuk memproses pesanan.</p>
       </aside>
@@ -267,9 +270,9 @@ if (testimonials_enabled() && ($testimoni = testimonials_list())): ?>
     <details><summary>Berapa lama penghantaran?</summary><p>Pesanan diproses dalam 1–2 hari bekerja selepas bayaran disahkan. Nombor tracking boleh disemak di halaman status pesanan.<?php if (function_exists('polisi_ship_on') && polisi_ship_on()): ?> Butiran penuh di <a href="<?= e(url('polisi-penghantaran.php')) ?>">Polisi penghantaran</a>.<?php endif; ?></p></details>
     <details><summary>Macam mana nak semak status pesanan?</summary><p>Buka halaman <a href="<?= e(url('semak.php')) ?>">Semak pesanan</a>, kemudian isi nombor pesanan dan nombor telefon yang anda guna semasa memesan.</p></details>
     <?php if ($rc = rate_courier()): ?>
-    <details><summary>Berapa kos pos?</summary><p>Kos pos dikira ikut kadar <?= e(courier_label($rc)) ?> mengikut poskod dan berat pesanan — jumlahnya dipapar dalam ringkasan sebelum anda hantar pesanan<?php if ((float)setting('free_min', 0) > 0): ?>. Percuma untuk pembelian <?= e(money(setting('free_min'))) ?> ke atas<?php endif; ?>.</p></details>
+    <details><summary>Berapa kos pos?</summary><p>Kos pos dikira ikut kadar <?= e(courier_label($rc)) ?> mengikut poskod dan berat pesanan — jumlahnya dipapar dalam ringkasan sebelum anda hantar pesanan<?php if ($freeTxt !== ''): ?>. Percuma untuk pembelian <?= e($freeTxt) ?><?php endif; ?>.</p></details>
     <?php else: ?>
-    <details><summary>Berapa kos pos?</summary><p>Semenanjung <?= e(money(setting('ship_sm', 8))) ?>, Sabah / Sarawak / Labuan <?= e(money(setting('ship_ss', 12))) ?><?php if ((float)setting('free_min', 0) > 0): ?>. Percuma untuk pembelian <?= e(money(setting('free_min'))) ?> ke atas<?php endif; ?>.</p></details>
+    <details><summary>Berapa kos pos?</summary><p>Semenanjung <?= e(money(setting('ship_sm', 8))) ?>, Sabah / Sarawak / Labuan <?= e(money(setting('ship_ss', 12))) ?><?php if ($freeTxt !== ''): ?>. Percuma untuk pembelian <?= e($freeTxt) ?><?php endif; ?>.</p></details>
     <?php endif; ?>
     <details><summary>Boleh guna untuk kanak-kanak atau ibu mengandung?</summary><p>Tidak. Produk ini tidak dibenarkan untuk kanak-kanak bawah 12 tahun dan ibu mengandung.</p></details>
   </div>
@@ -277,7 +280,7 @@ if (testimonials_enabled() && ($testimoni = testimonials_list())): ?>
 
 <a href="#pesan" class="sticky-cta">Pesan sekarang<?= $hero ? ' · ' . e(money($hero['price'])) : '' ?></a>
 
-<script>window.SHOP = <?= json_encode(['shipSM' => (float)setting('ship_sm', 8), 'shipSS' => (float)setting('ship_ss', 12), 'freeMin' => (float)setting('free_min', 0),
+<script>window.SHOP = <?= json_encode(['shipSM' => (float)setting('ship_sm', 8), 'shipSS' => (float)setting('ship_ss', 12), 'freeMin' => (float)setting('free_min', 0), 'freeQty' => (int)setting('free_qty', 0),
     'liveRates' => rate_courier() !== '', 'quoteUrl' => url('shipping-quote.php')], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?>;</script>
 <script src="<?= e(asset('assets/shop.js')) ?>" defer></script>
 <?php if (count($galeri) >= 3): ?><script src="<?= e(asset('assets/gallery.js')) ?>" defer></script><?php endif; ?>
