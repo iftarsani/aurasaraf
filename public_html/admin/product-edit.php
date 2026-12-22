@@ -2,8 +2,9 @@
 require __DIR__ . '/../../aurasaraf_app/bootstrap.php';
 require __DIR__ . '/_layout.php';
 $admin = require_admin();
+seller_schema();   // lajur price_leader / price_agent
 $id = (int)($_GET['id'] ?? 0);
-$p = ['id' => 0, 'sku' => '', 'name' => '', 'size' => '', 'short_desc' => '', 'description' => '', 'usage_steps' => '', 'warning' => '', 'price' => '', 'compare_price' => '',
+$p = ['id' => 0, 'sku' => '', 'name' => '', 'size' => '', 'short_desc' => '', 'description' => '', 'usage_steps' => '', 'warning' => '', 'price' => '', 'compare_price' => '', 'price_leader' => null, 'price_agent' => null,
       'image' => '', 'stock' => 0, 'weight_g' => 100, 'low_stock' => 10, 'active' => 1, 'sort' => 0];
 if ($id) {
     $st = db()->prepare('SELECT * FROM products WHERE id = ?'); $st->execute([$id]);
@@ -17,6 +18,11 @@ if (upload_post_too_big()) {
 }
 if (is_post()) {
     csrf_check();
+    $hargaJual = function (string $k) use ($p) {
+        if (!admin_is_owner() || !isset($_POST[$k])) return $p[$k];
+        $v = trim((string)$_POST[$k]);
+        return $v === '' ? null : number_format(max(0, (float)$v), 2, '.', '');
+    };
     $d = [
         'sku'  => strtoupper(mb_substr(trim((string)($_POST['sku'] ?? '')), 0, 40)),
         'name' => mb_substr(trim((string)($_POST['name'] ?? '')), 0, 150),
@@ -27,6 +33,9 @@ if (is_post()) {
         'warning'     => trim((string)($_POST['warning'] ?? '')),
         'price'         => round((float)($_POST['price'] ?? 0), 2),
         'compare_price' => round((float)($_POST['compare_price'] ?? 0), 2),
+        // Kosong = tiada komisen bagi jenis itu. Hanya Pemilik boleh mengubahnya.
+        'price_leader'  => $hargaJual('price_leader'),
+        'price_agent'   => $hargaJual('price_agent'),
         'low_stock' => max(0, (int)($_POST['low_stock'] ?? 0)),
         'weight_g'  => max(1, min(30000, (int)($_POST['weight_g'] ?? 100))),
         'sort'      => (int)($_POST['sort'] ?? 0),
@@ -35,6 +44,9 @@ if (is_post()) {
     if (!preg_match('/^[A-Z0-9._-]{2,40}$/', $d['sku'])) $errors[] = 'SKU 2–40 aksara (huruf besar, nombor, - _ .).';
     if ($d['name'] === '') $errors[] = 'Nama produk diperlukan.';
     if ($d['price'] <= 0)  $errors[] = 'Harga mesti lebih daripada 0.';
+    foreach (['price_leader' => 'leader', 'price_agent' => 'agent'] as $k => $l) {
+        if ($d[$k] !== null && (float)$d[$k] > $d['price']) $errors[] = "Harga $l tidak boleh melebihi harga jualan.";
+    }
     $st = db()->prepare('SELECT id FROM products WHERE sku = ? AND id <> ?'); $st->execute([$d['sku'], $id]);
     if ($st->fetchColumn()) $errors[] = 'SKU sudah digunakan.';
 
@@ -82,11 +94,11 @@ if (is_post()) {
         $pdo->beginTransaction();
         try {
             if ($id) {
-                $pdo->prepare('UPDATE products SET sku=?, name=?, size=?, short_desc=?, description=?, usage_steps=?, warning=?, price=?, compare_price=?, image=?, gallery=?, weight_g=?, low_stock=?, sort=?, active=? WHERE id=?')
-                    ->execute([$d['sku'], $d['name'], $d['size'], $d['short_desc'], $d['description'], $d['usage_steps'], $d['warning'], $d['price'], $d['compare_price'], $image ?: null, $galleryJson, $d['weight_g'], $d['low_stock'], $d['sort'], $d['active'], $id]);
+                $pdo->prepare('UPDATE products SET sku=?, name=?, size=?, short_desc=?, description=?, usage_steps=?, warning=?, price=?, compare_price=?, price_leader=?, price_agent=?, image=?, gallery=?, weight_g=?, low_stock=?, sort=?, active=? WHERE id=?')
+                    ->execute([$d['sku'], $d['name'], $d['size'], $d['short_desc'], $d['description'], $d['usage_steps'], $d['warning'], $d['price'], $d['compare_price'], $d['price_leader'], $d['price_agent'], $image ?: null, $galleryJson, $d['weight_g'], $d['low_stock'], $d['sort'], $d['active'], $id]);
             } else {
-                $pdo->prepare('INSERT INTO products (sku, name, size, short_desc, description, usage_steps, warning, price, compare_price, image, gallery, weight_g, low_stock, sort, active) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
-                    ->execute([$d['sku'], $d['name'], $d['size'], $d['short_desc'], $d['description'], $d['usage_steps'], $d['warning'], $d['price'], $d['compare_price'], $image ?: null, $galleryJson, $d['weight_g'], $d['low_stock'], $d['sort'], $d['active']]);
+                $pdo->prepare('INSERT INTO products (sku, name, size, short_desc, description, usage_steps, warning, price, compare_price, price_leader, price_agent, image, gallery, weight_g, low_stock, sort, active) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+                    ->execute([$d['sku'], $d['name'], $d['size'], $d['short_desc'], $d['description'], $d['usage_steps'], $d['warning'], $d['price'], $d['compare_price'], $d['price_leader'], $d['price_agent'], $image ?: null, $galleryJson, $d['weight_g'], $d['low_stock'], $d['sort'], $d['active']]);
                 $id = (int)$pdo->lastInsertId();
                 $open = max(0, (int)($_POST['opening_stock'] ?? 0));
                 if ($open > 0) stock_move($id, $open, 'in', ['admin_id' => (int)$admin['id'], 'note' => 'Stok permulaan']);
@@ -99,7 +111,7 @@ if (is_post()) {
                 audit_log('product.create', 'Tambah produk ' . $d['name'] . ' (' . $d['sku'] . '), harga ' . money($d['price'])
                     . (!empty($open) ? ', stok permulaan ' . $open : '') . '.', 'product', $id);
             } else {
-                $label = ['sku' => 'SKU', 'name' => 'nama', 'size' => 'saiz', 'price' => 'harga', 'compare_price' => 'harga asal', 'low_stock' => 'amaran stok',
+                $label = ['sku' => 'SKU', 'name' => 'nama', 'size' => 'saiz', 'price' => 'harga', 'compare_price' => 'harga asal', 'price_leader' => 'harga leader', 'price_agent' => 'harga agent', 'low_stock' => 'amaran stok',
                           'weight_g' => 'berat (g)', 'sort' => 'susunan', 'active' => 'papar', 'short_desc' => 'penerangan ringkas'];
                 $ubah = [];
                 foreach ($label as $k => $l) if ((string)$p[$k] != (string)$d[$k]) $ubah[] = $l . ' "' . mb_substr((string)$p[$k], 0, 60) . '" → "' . mb_substr((string)$d[$k], 0, 60) . '"';
@@ -127,6 +139,9 @@ admin_header($id ? 'Sunting produk' : 'Tambah produk', 'products.php');
     <div><label class="lbl">Saiz</label><input name="size" class="inp" value="<?= e($p['size']) ?>" placeholder="30ml"></div></div>
   <div class="grid grid-cols-2 gap-4"><div><label class="lbl">Harga jualan (RM) *</label><input name="price" type="number" step="0.01" min="0.01" class="inp" required value="<?= e($p['price']) ?>"></div>
     <div><label class="lbl">Harga asal (RM) <span class="font-normal">dipotong</span></label><input name="compare_price" type="number" step="0.01" min="0" class="inp" value="<?= e((float)$p['compare_price'] ?: '') ?>"></div></div>
+  <?php if (admin_is_owner($admin)): ?><div class="grid grid-cols-2 gap-4"><div><label class="lbl">Harga leader (RM)</label><input name="price_leader" type="number" step="0.01" min="0" class="inp" value="<?= e($p['price_leader']) ?>"></div>
+    <div><label class="lbl">Harga agent (RM)</label><input name="price_agent" type="number" step="0.01" min="0" class="inp" value="<?= e($p['price_agent']) ?>"></div>
+    <p class="col-span-2 -mt-2 text-xs text-slate-500">Komisen = harga jualan tolak harga ini. Tidak dipaparkan kepada pelanggan. Kosong = tiada komisen.</p></div><?php endif; ?>
   <div class="grid grid-cols-2 gap-4"><div><label class="lbl">Ingatkan bila stok tinggal (unit)</label><input name="low_stock" type="number" min="0" class="inp" value="<?= (int)$p['low_stock'] ?>"></div>
     <div><label class="lbl">Susunan</label><input name="sort" type="number" class="inp" value="<?= (int)$p['sort'] ?>"></div></div>
   <div><label class="lbl">Berat sebotol (gram) <span class="font-normal">termasuk kotak — untuk kadar pos &amp; SPX</span></label><input name="weight_g" type="number" min="1" step="1" class="inp" value="<?= (int)$p['weight_g'] ?>"></div>

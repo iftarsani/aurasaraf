@@ -54,12 +54,13 @@ if ($errors) back_with($errors);
 $ph = implode(',', array_fill(0, count($wanted), '?'));
 $st = db()->prepare("SELECT * FROM products WHERE active = 1 AND id IN ($ph)");
 $st->execute(array_keys($wanted));
-$lines = []; $subtotal = 0.0;
+$lines = []; $jualan = []; $subtotal = 0.0;
 foreach ($st->fetchAll() as $p) {
     $q = $wanted[(int)$p['id']];
     if ($q > (int)$p['stock']) $errors[] = "Stok {$p['name']} tidak mencukupi (baki " . max(0, (int)$p['stock']) . ').';
     $lt = round($q * (float)$p['price'], 2);
     $lines[] = [$p['id'], $p['sku'], $p['name'] . ($p['size'] ? ' ' . $p['size'] : ''), $p['price'], $q, $lt];
+    $jualan[] = [$p, $q];
     $subtotal += $lt;
 }
 if (count($lines) !== count($wanted)) $errors[] = 'Ada produk yang tidak lagi tersedia.';
@@ -93,6 +94,7 @@ try {
     $orderId = (int)$pdo->lastInsertId();
     $ins = $pdo->prepare('INSERT INTO order_items (order_id, product_id, sku, name, price, qty, line_total) VALUES (?,?,?,?,?,?,?)');
     foreach ($lines as $l) $ins->execute([$orderId, ...$l]);
+    if (function_exists('seller_record_sale')) seller_record_sale($orderId, $jualan);   // komisen link jualan
     $pdo->commit();
 } catch (Throwable $ex) {
     $pdo->rollBack();

@@ -320,6 +320,55 @@ CREATE TABLE IF NOT EXISTS testimonials (
   KEY idx_papar (is_active, sort_order)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Leader & Agent: link jualan dan komisen. seller_schema() dalam sellers.php mencipta
+-- jadual dan lajur yang sama jika belum wujud; ubah kedua-duanya bersama.
+CREATE TABLE IF NOT EXISTS sellers (
+    id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    code       VARCHAR(20)  NOT NULL UNIQUE,
+    name       VARCHAR(120) NOT NULL,
+    phone      VARCHAR(20)  NOT NULL UNIQUE,
+    type       ENUM('leader','agent') NOT NULL,
+    pin_hash   VARCHAR(255) NOT NULL,
+    active     TINYINT(1) NOT NULL DEFAULT 1,
+    last_login DATETIME NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS commissions (
+    id             INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    order_id       INT UNSIGNED NOT NULL UNIQUE,
+    seller_id      INT UNSIGNED NOT NULL,
+    seller_type    ENUM('leader','agent') NOT NULL,
+    units          INT NOT NULL,
+    amount         DECIMAL(10,2) NOT NULL,
+    payout_id      INT UNSIGNED NULL,
+    claw_payout_id INT UNSIGNED NULL,
+    created_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_seller (seller_id, payout_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS commission_payouts (
+    id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    seller_id  INT UNSIGNED NOT NULL,
+    amount     DECIMAL(10,2) NOT NULL,
+    reference  VARCHAR(80) NOT NULL DEFAULT '',
+    admin_id   INT UNSIGNED NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_seller (seller_id, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS seller_logins (
+    id         BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    ip         VARCHAR(45) NOT NULL,
+    phone_hash CHAR(64)    NOT NULL,
+    success    TINYINT(1)  NOT NULL DEFAULT 0,
+    created_at DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_ip_time (ip, created_at), KEY idx_phone_time (phone_hash, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+SET @s = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'products' AND COLUMN_NAME = 'price_agent') = 0,
+  "ALTER TABLE products ADD COLUMN price_agent DECIMAL(10,2) NULL AFTER compare_price", 'DO 0');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+SET @s = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'products' AND COLUMN_NAME = 'price_leader') = 0,
+  "ALTER TABLE products ADD COLUMN price_leader DECIMAL(10,2) NULL AFTER compare_price", 'DO 0');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+
 -- Data permulaan
 INSERT IGNORE INTO settings (skey, svalue) VALUES
  ('shop_name','Minyak Aura Saraf'), ('company','Warisan Maktok Empire'),

@@ -128,7 +128,7 @@ function audit_log(string $action, string $summary = '', string $entity = '', $e
 function audit_categories(): array
 {
     return ['auth' => 'Log masuk', 'order' => 'Pesanan', 'ship' => 'Penghantaran', 'product' => 'Produk', 'stock' => 'Stok',
-            'testimonial' => 'Testimoni', 'setting' => 'Tetapan', 'admin' => 'Akaun admin', 'backup' => 'Backup & eksport'];
+            'testimonial' => 'Testimoni', 'setting' => 'Tetapan', 'admin' => 'Akaun admin', 'seller' => 'Leader & Agent', 'backup' => 'Backup & eksport'];
 }
 
 /**

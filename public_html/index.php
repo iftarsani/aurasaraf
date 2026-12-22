@@ -1,6 +1,7 @@
 <?php
 require __DIR__ . '/../aurasaraf_app/bootstrap.php';
 require __DIR__ . '/_partials.php';
+if (function_exists('seller_ref_capture')) seller_ref_capture();   // link jualan ?r=KOD
 
 $products = db()->query('SELECT * FROM products WHERE active = 1 ORDER BY sort, id')->fetchAll();
 $hero     = $products[0] ?? null;

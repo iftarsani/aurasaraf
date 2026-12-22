@@ -1,6 +1,7 @@
 <?php
 require __DIR__ . '/../aurasaraf_app/bootstrap.php';
 require __DIR__ . '/_partials.php';
+if (function_exists('seller_ref_capture')) seller_ref_capture();   // link jualan ?r=KOD
 
 // Halaman butiran satu produk. Produk yang tidak aktif dianggap tidak wujud.
 $st = db()->prepare('SELECT * FROM products WHERE id = ? AND active = 1');

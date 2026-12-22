@@ -224,3 +224,7 @@ h2.mono{font-family:var(--sans);font-weight:600;overflow-wrap:anywhere}
 .langkah .siap{color:var(--ink)}.langkah .siap::before{content:"✓";background:var(--maroon);border-color:var(--maroon);color:var(--emas)}.langkah .siap::after{background:var(--maroon)}
 .langkah [aria-current]::before{box-shadow:0 0 0 3px #fff,0 0 0 5px var(--emas)}
 .langkah b{display:block;font-weight:600}.langkah small{display:block;font-size:.74rem;color:var(--muted)}
+/* Page leader/agent (penjual.php) */
+.jual-link{background:var(--kertas);border:1px solid var(--tepi);border-radius:10px;padding:.7em .9em;overflow-wrap:anywhere;user-select:all}.jual-btn{display:flex;flex-wrap:wrap;gap:.7rem}
+.jual-tot{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:1rem;margin:1.6rem 0}.jual-tot dt{font-size:.84rem;color:var(--muted)}.jual-tot dd{margin:0;font-weight:600;font-size:1.3rem}
+.jual-scroll{overflow-x:auto;margin-bottom:1.6rem}.jual-tbl{border-collapse:collapse;width:100%;font-size:.92rem}.jual-tbl th,.jual-tbl td{text-align:left;padding:.55em .7em .55em 0;border-bottom:1px solid var(--garis);white-space:nowrap}.jual-tbl .n{text-align:right;font-variant-numeric:tabular-nums}.jual-tbl td:last-child{white-space:normal;padding-right:0}

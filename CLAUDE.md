@@ -112,6 +112,15 @@ Sandbox (`www.billplz-sandbox.com`) and live are separate accounts with separate
 - **Labels:** `admin/jnt-awb.php?id=` streams the PDF from `order/printOrder` (base64, or `urlContent` fetched server-side from `*.jtexpress.my` only). J&T returns one label per call, so `?ids=` shows a list of per-parcel links.
 - **Rates:** `jnt_quote()` uses `spmComCost/getComCost`. The public sandbox account has no permission for it (145003012), so it returns null and checkout falls back to flat rates until J&T enables it on the shop's account.
 
+## Leader & Agent (sales links and commission)
+
+`aurasaraf_app/sellers.php`, `admin/sellers.php` (owner only) and `penjual.php` (seller login: phone + 6-digit PIN, read-only). Buyers always pay the normal price. `?r=CODE` on `index.php`/`product.php` sets the `ASREF` cookie for 30 days (last link wins), and `checkout.php` calls `seller_record_sale()`, which stores commission = price - `products.price_leader`/`price_agent` per unit (NULL = none). The amount is a snapshot, so later price changes never alter old orders. Only the seller earns; a leader gets nothing from an agent's sale (owner's choice, 2026-12-22).
+
+- Commission state is derived from `orders.status`, never stored: payable only when the order is `completed`. A commission already paid out on an order that is later cancelled is deducted from the next payout (`claw_payout_id`).
+- `seller_pay()` only records a bank transfer made by the owner. It refuses if the balance differs from the amount shown on screen, which also blocks double clicks.
+- `seller_schema()` creates the tables/columns on the first admin visit (the live DB does not receive schema.sql); keep it in step with `schema.sql`.
+- Sellers see only the buyer's first name. The tier prices must never reach a storefront page, label or invoice.
+
 ## Theme and label content
 
 The storefront follows the 2026 product label: maroon, gold and parchment tokens at the top of `assets/style.css`. Backgrounds are plain by the owner's choice, with no songket or batik patterns: the pattern printed on the sticker is a Christmas vector (trees, snowflakes) and must not be used. `page_top()`, `label_info()` and `ikon()` live in `public_html/_partials.php`. The ingredient list and storage text in `label_info()` are fixed and must match the printed label; company, address, WhatsApp and the cosmetic notification number (`not_no`) come from settings. The admin panel gets the same colours through the `brand` palette in `admin/_layout.php`.
@@ -120,7 +129,7 @@ The storefront follows the 2026 product label: maroon, gold and parchment tokens
 
 `polisi_jenis()` (helpers.php) lists the shop policies: `ship` (`polisi-penghantaran.php`) and `priv` (`polisi-privasi.php`, PDPA 2010). Each has its own form at the bottom of Tetapan (`action=polisi` plus `jenis`) and three settings: `polisi_{j}_show` (`'0'` hides; no row = shown), `polisi_{j}_text` (`''` = the default text in `polisi_ship_default()` / `polisi_priv_default()`; saving text equal to the default stores `''`, so later edits to the default reach shops that never edited it) and `polisi_{j}_date` (set to today whenever the text changes). `polisi_page()` in `_partials.php` renders both pages: visitors get a 404 when a policy is hidden, a logged-in admin sees it with a "Disembunyikan" banner. `polisi_html()` turns the owner's text into HTML: every line is escaped first, `## ` makes a heading, `- ` a list item, `**x**` bold, and only the tokens in `polisi_tokens()` are filled from settings (`{kos_pos}` and `{hubungi}` on their own line). The footer links and the consent line under "Hantar Pesanan" disappear with the switch.
 
-The privacy text states what the code actually collects and who receives it: Billplz, SPX, J&T, the hosting provider, WhatsApp, Google Fonts, the single `ASSESS` session cookie, order IPs, and `order_lookups` purged after 7 days. A change that adds a data flow, a cookie or a third party (analytics, a pixel, a new courier or gateway) must update `polisi_priv_default()` as well.
+The privacy text states what the code actually collects and who receives it: Billplz, SPX, J&T, the hosting provider, WhatsApp, Google Fonts, the `ASSESS` session cookie, the 30-day `ASREF` sales-link cookie (and the first name shown to that seller), order IPs, and `order_lookups` purged after 7 days. A change that adds a data flow, a cookie or a third party (analytics, a pixel, a new courier or gateway) must update `polisi_priv_default()` as well.
 
 ## Compliance constraint
 

@@ -595,7 +595,7 @@ function polisi_jenis(): array
         ],
         'priv' => [
             'tajuk' => 'Polisi Privasi', 'label' => 'Polisi privasi', 'fail' => 'polisi-privasi.php',
-            'asal'  => '2026-12-14',
+            'asal'  => '2026-12-22',
             'desc'  => 'Data peribadi yang {kedai} kumpul semasa anda membeli, tujuannya, kepada siapa ia didedahkan dan hak anda di bawah PDPA 2010.',
             'wa'    => 'Salam, saya nak tanya pasal data peribadi saya.',
         ],
@@ -735,6 +735,7 @@ Kami berkongsi data hanya setakat yang perlu dengan pihak yang membantu kami men
 - **Penyedia hosting** laman web dan e-mel kami: menempatkan laman web dan pangkalan data, dan menghantar e-mel pesanan;
 - **WhatsApp:** perbualan anda dengan kami, jika anda menggunakan WhatsApp;
 - **Google Fonts:** pelayar anda memuat fon laman ini dari pelayan Google, yang menerima alamat IP anda. Tiada data pesanan dihantar kepada Google;
+- **Leader atau agent kami:** jika anda membeli melalui link jualan mereka, mereka hanya melihat nama pertama anda, tarikh, kuantiti, komisen dan status pesanan, untuk pengiraan komisen;
 - Pihak berkuasa, jika dikehendaki oleh undang-undang.
 Sesetengah penyedia ini, seperti Google dan WhatsApp, memproses data di luar Malaysia. Kami hanya menggunakan penyedia yang mempunyai langkah perlindungan data yang munasabah, seperti yang dikehendaki PDPA.
 
@@ -752,7 +753,8 @@ Sesetengah penyedia ini, seperti Google dan WhatsApp, memproses data di luar Mal
 
 ## 7. Kuki
 - Kedai ini tidak menggunakan kuki pengiklanan atau penjejak pihak ketiga, dan tidak memaparkan iklan.
-- Kami menggunakan satu kuki sesi yang perlu untuk keselamatan borang pesanan dan semakan pesanan. Kuki ini hanya mengandungi kod rawak, bukan data peribadi anda, dan dipadam apabila pelayar ditutup.
+- Kami menggunakan kuki sesi yang perlu untuk keselamatan borang pesanan dan semakan pesanan. Kuki ini hanya mengandungi kod rawak, bukan data peribadi anda, dan dipadam apabila pelayar ditutup.
+- Jika anda membuka kedai melalui link jualan leader atau agent kami, satu kuki menyimpan kod penjual itu selama 30 hari supaya jualan dikira untuknya. Kuki ini tidak mengandungi data peribadi anda.
 - Jika video testimoni dipaparkan, video itu dimuat dari YouTube dalam mod privasi dipertingkat. YouTube mungkin menyimpan data apabila anda memainkan video tersebut.
 
 ## 8. Hak anda

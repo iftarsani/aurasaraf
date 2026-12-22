@@ -71,3 +71,5 @@ require APP_PATH . '/billplz.php';
 require APP_PATH . '/spx.php';
 require APP_PATH . '/jnt.php';
 require APP_PATH . '/backup.php';
+// is_file: fail naik ke live satu demi satu, jadi bootstrap.php mungkin tiba dahulu.
+if (is_file(APP_PATH . '/sellers.php')) require APP_PATH . '/sellers.php';

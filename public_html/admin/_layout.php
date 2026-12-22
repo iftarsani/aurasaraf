@@ -30,6 +30,7 @@ function admin_header(string $title, string $active = ''): void
         'Katalog' => ['products.php' => ['Produk', 'tag'], 'stock.php' => ['Stok', 'cube'], 'testimonials.php' => ['Testimoni', 'chat']],
         'Sistem'  => ['settings.php' => ['Tetapan', 'cog']],
     ];
+    if (admin_is_owner() && function_exists('seller_schema')) $groups['Jualan']['sellers.php'] = ['Leader & Agent', 'users'];
     if (admin_is_owner()) $groups['Sistem']['admins.php'] = ['Admin & staf', 'users'];
     if (admin_is_superadmin()) {
         $groups['Sistem']['audit.php']  = ['Log trail', 'list'];

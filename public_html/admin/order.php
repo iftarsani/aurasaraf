@@ -125,6 +125,7 @@ admin_header('Pesanan ' . $o['order_no'], 'orders.php');
         <tr><td class="py-1 text-slate-500">Penghantaran</td><td class="py-1 text-right"><?= e(money($o['shipping'])) ?></td></tr>
         <tr class="font-bold text-base"><td class="py-1">Jumlah</td><td class="py-1 text-right"><?= e(money($o['total'])) ?></td></tr>
       </table>
+      <?php if (function_exists('seller_of_order') && ($jual = seller_of_order($id))): ?><p class="text-sm mt-2 bg-amber-50 rounded p-2">Dijual oleh: <b><?= e($jual['name']) ?></b> (<?= e(seller_type_label($jual['seller_type'])) ?>) · Komisen: <b><?= e(money($jual['amount'])) ?></b></p><?php endif; ?>
       <p class="text-xs text-slate-500 mt-2">Stok: <?= (int)$o['stock_deducted'] ? 'sudah ditolak' : 'belum ditolak (ditolak bila ditanda Dibayar)' ?></p>
     </div>
     <div class="bg-white rounded-xl border p-4 text-sm space-y-1">
