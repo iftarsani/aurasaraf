@@ -285,4 +285,24 @@ if (testimonials_enabled() && ($testimoni = testimonials_list())): ?>
     'liveRates' => rate_courier() !== '', 'quoteUrl' => url('shipping-quote.php')], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?>;</script>
 <script src="<?= e(asset('assets/shop.js')) ?>" defer></script>
 <?php if (count($galeri) >= 3): ?><script src="<?= e(asset('assets/gallery.js')) ?>" defer></script><?php endif; ?>
+<?php
+/* Popup poster (admin → Poster Doa): naik setiap kali halaman dibuka. Tidak naik
+   bila pembeli sedang memesan: ada ralat borang, datang dari butang Pesan, atau
+   pautan terus ke satu bahagian (#pesan). */
+$pop = !$errors && !$add && function_exists('poster_popup') ? poster_popup() : null;
+if ($pop): $popWh = @getimagesize(PUBLIC_PATH . POSTER_DIR . '/' . basename($pop['image'])); ?>
+<dialog id="popDoa" class="pop-doa" aria-label="<?= e($pop['title']) ?>">
+  <button type="button" class="pop-x" aria-label="Tutup">&times;</button>
+  <img src="<?= e(poster_url($pop)) ?>" alt="<?= e($pop['title']) ?>"<?= $popWh ? ' ' . $popWh[3] : '' ?>>
+</dialog>
+<script>
+(function () {
+  var d = document.getElementById('popDoa'), i = d.querySelector('img');
+  if (!d.showModal || location.hash) return;
+  function buka() { if (i.naturalWidth && !d.open && !location.hash) d.showModal(); }
+  if (i.complete) buka(); else i.addEventListener('load', buka);
+  d.addEventListener('click', function (e) { if (e.target !== i) d.close(); });
+})();
+</script>
+<?php endif; ?>
 <?php page_foot();

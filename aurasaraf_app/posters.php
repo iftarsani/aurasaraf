@@ -36,6 +36,9 @@ function posters_list(bool $activeOnly = true): array
 
 function posters_enabled(): bool { return (string)setting('doa_show') === '1' && posters_list() !== []; }
 
+/** Poster untuk popup halaman utama: poster aktif paling atas. Suisnya sendiri (doa_popup), lalai MATI. */
+function poster_popup(): ?array { return (string)setting('doa_popup') === '1' ? (posters_list()[0] ?? null) : null; }
+
 function poster_url(array $p): string { return url('uploads/doa/' . rawurlencode($p['image'])); }
 
 function poster_unlink(string $image): void

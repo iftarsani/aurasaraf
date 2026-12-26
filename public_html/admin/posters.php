@@ -21,6 +21,11 @@ if (is_post()) {
             setting_set('doa_show', $on);
             audit_log('poster.show', $on === '1' ? 'Page poster doa dipaparkan.' : 'Page poster doa disorok.', 'poster');
             flash('success', $on === '1' ? 'Page poster doa dihidupkan.' : 'Page poster doa disorok.');
+        } elseif ($action === 'popup') {
+            $on = $teks('on') === '1' ? '1' : '0';
+            setting_set('doa_popup', $on);
+            audit_log('poster.popup', $on === '1' ? 'Popup poster doa dihidupkan.' : 'Popup poster doa dimatikan.', 'poster');
+            flash('success', $on === '1' ? 'Popup dihidupkan.' : 'Popup dimatikan.');
         } elseif ($action === 'create') {
             if ($tajuk === '') throw new RuntimeException('Sila isi tajuk.');
             $file = handle_upload('image', PUBLIC_PATH . POSTER_DIR, MIME_IMAGES, POSTER_MAX);
@@ -62,6 +67,8 @@ if (is_post()) {
 $senarai = posters_list(false);
 $hidup   = (string)setting('doa_show') === '1';
 $nampak  = posters_enabled();
+$popup   = (string)setting('doa_popup') === '1';
+$atas    = posters_list()[0] ?? null;
 admin_header('Poster Doa', 'posters.php');
 ?>
 <div class="mb-4 rounded-lg px-4 py-3 text-sm flex flex-wrap items-center gap-3 <?= $nampak ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900' ?>">
@@ -71,6 +78,13 @@ admin_header('Poster Doa', 'posters.php');
     <a class="underline font-semibold" href="<?= e(url('doa.php')) ?>" target="_blank" rel="noopener">Lihat page</a></p>
   <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="suis"><input type="hidden" name="on" value="<?= $hidup ? '0' : '1' ?>">
     <button class="btn <?= $hidup ? 'bg-white text-slate-700' : 'bg-brand text-white' ?>"><?= $hidup ? 'Sorok page' : 'Hidupkan page' ?></button></form>
+</div>
+<div class="mb-4 rounded-lg px-4 py-3 text-sm flex flex-wrap items-center gap-3 <?= $popup && $atas ? 'bg-emerald-100 text-emerald-800' : 'bg-white border' ?>">
+  <p class="flex-1 min-w-[16rem]"><b>Popup di halaman utama: <?= $popup ? 'hidup' : 'mati' ?>.</b>
+    <?php if (!$atas): ?>Tiada poster yang dipaparkan, jadi popup tidak akan keluar.
+    <?php else: ?><?= $popup ? 'Setiap kali halaman utama dibuka, poster ini naik' : 'Jika dihidupkan, poster ini akan naik setiap kali halaman utama dibuka' ?>: <b><?= e($atas['title']) ?></b>. Pelanggan boleh tutup. Untuk tukar, beri poster lain susunan paling kecil.<?php endif; ?></p>
+  <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="popup"><input type="hidden" name="on" value="<?= $popup ? '0' : '1' ?>">
+    <button class="btn <?= $popup ? 'bg-white text-slate-700' : 'bg-brand text-white' ?>"><?= $popup ? 'Matikan popup' : 'Hidupkan popup' ?></button></form>
 </div>
 <?php if (trim((string)setting('kkliu_no')) === ''): ?>
 <div class="mb-4 rounded-lg bg-slate-100 text-slate-700 px-4 py-3 text-sm">

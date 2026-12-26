@@ -123,7 +123,7 @@ Sandbox (`www.billplz-sandbox.com`) and live are separate accounts with separate
 
 ## Poster doa
 
-`aurasaraf_app/posters.php`, `admin/posters.php` and `doa.php`: posters the owner uploads for visitors to save and share, stored in `uploads/doa/`. The page returns 404 and the footer link disappears unless `doa_show` is `'1'` and at least one poster is active; a logged-in admin sees it with a banner. The switch defaults off because poster wording can be a therapeutic claim (see Compliance constraint). `poster_schema()` creates the table on the first admin visit; keep it in step with `schema.sql`.
+`aurasaraf_app/posters.php`, `admin/posters.php` and `doa.php`: posters the owner uploads for visitors to save and share, stored in `uploads/doa/`. The page returns 404 and the footer link disappears unless `doa_show` is `'1'` and at least one poster is active; a logged-in admin sees it with a banner. `poster_popup()` puts the top active poster in a `<dialog>` on every load of `index.php` when `doa_popup` is `'1'` (own switch, independent of the page); it is skipped while the buyer is ordering (form errors, `?add=`, or a URL hash). Both switches default off because poster wording can be a therapeutic claim (see Compliance constraint). `poster_schema()` creates the table on the first admin visit; keep it in step with `schema.sql`.
 
 ## Theme and label content
 
