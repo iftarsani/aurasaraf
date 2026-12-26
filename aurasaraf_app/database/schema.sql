@@ -303,6 +303,16 @@ CREATE TABLE IF NOT EXISTS order_lookups (
   KEY idx_phone_time (phone_hash, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Poster doa (doa.php). Sama dengan poster_schema() dalam posters.php.
+CREATE TABLE IF NOT EXISTS posters (
+  id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  image      VARCHAR(255) NOT NULL,          -- fail dalam uploads/doa/
+  title      VARCHAR(150) NOT NULL,
+  sort_order INT NOT NULL DEFAULT 0,
+  is_active  TINYINT(1) NOT NULL DEFAULT 1,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Testimoni pelanggan: gambar yang dimuat naik atau video YouTube.
 -- PENTING: bahagian ini hanya dipaparkan di storefront apabila setting kkliu_no
 -- diisi. Iklan produk tradisional yang membawa testimoni memerlukan kelulusan

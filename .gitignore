@@ -15,4 +15,5 @@ aurasaraf_app/storage/receipts/*
 !aurasaraf_app/storage/**/.gitkeep
 public_html/uploads/products/*
 public_html/uploads/testimonials/*
+public_html/uploads/doa/*
 !public_html/uploads/**/.gitkeep

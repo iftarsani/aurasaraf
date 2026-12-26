@@ -228,3 +228,6 @@ h2.mono{font-family:var(--sans);font-weight:600;overflow-wrap:anywhere}
 .jual-link{background:var(--kertas);border:1px solid var(--tepi);border-radius:10px;padding:.7em .9em;overflow-wrap:anywhere;user-select:all}.jual-btn{display:flex;flex-wrap:wrap;gap:.7rem}
 .jual-tot{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:1rem;margin:1.6rem 0}.jual-tot dt{font-size:.84rem;color:var(--muted)}.jual-tot dd{margin:0;font-weight:600;font-size:1.3rem}
 .jual-scroll{overflow-x:auto;margin-bottom:1.6rem}.jual-tbl{border-collapse:collapse;width:100%;font-size:.92rem}.jual-tbl th,.jual-tbl td{text-align:left;padding:.55em .7em .55em 0;border-bottom:1px solid var(--garis);white-space:nowrap}.jual-tbl .n{text-align:right;font-variant-numeric:tabular-nums}.jual-tbl td:last-child{white-space:normal;padding-right:0}
+/* Poster doa */
+.doa{padding-block:clamp(2rem,5vw,3.5rem)}.doa-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:1.8rem;margin-top:1.8rem}
+.doa figure{margin:0;scroll-margin-top:90px}.doa img{display:block;width:100%;height:auto;border-radius:var(--r);border:1px solid var(--tepi)}.doa h2{font-size:1.15rem;margin:.9rem 0 .6rem}.doa figcaption p{display:flex;flex-wrap:wrap;gap:.6rem;margin:0}

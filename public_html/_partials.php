@@ -140,6 +140,7 @@ function page_foot(): void
       <?php if ($wa !== ''): ?><a class="foot-link" href="<?= e(wa_link($wa, 'Salam, saya nak tanya pasal Minyak Aura Saraf')) ?>" target="_blank" rel="noopener">WhatsApp <?= e(tel_papar($wa)) ?></a><?php endif; ?>
       <?php if ($wa2 !== ''): ?><a class="foot-link" href="<?= e(wa_link($wa2)) ?>" target="_blank" rel="noopener">WhatsApp <?= e(tel_papar($wa2)) ?></a><?php endif; ?>
       <a class="foot-link" href="<?= e(url('semak.php')) ?>">Semak pesanan</a>
+      <?php if (function_exists('posters_enabled') && posters_enabled()): ?><a class="foot-link" href="<?= e(url('doa.php')) ?>">Poster doa</a><?php endif; ?>
       <?php foreach (function_exists('polisi_jenis') ? polisi_jenis() : [] as $pj => $pd): /* function_exists: helpers.php mungkin belum tiba di live */
         if (polisi_on($pj)): ?><a class="foot-link" href="<?= e(url($pd['fail'])) ?>"><?= e($pd['label']) ?></a><?php endif; endforeach; ?>
     </div>

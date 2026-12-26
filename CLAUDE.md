@@ -121,6 +121,10 @@ Sandbox (`www.billplz-sandbox.com`) and live are separate accounts with separate
 - `seller_schema()` creates the tables/columns on the first admin visit (the live DB does not receive schema.sql); keep it in step with `schema.sql`.
 - Sellers see only the buyer's first name. The tier prices must never reach a storefront page, label or invoice.
 
+## Poster doa
+
+`aurasaraf_app/posters.php`, `admin/posters.php` and `doa.php`: posters the owner uploads for visitors to save and share, stored in `uploads/doa/`. The page returns 404 and the footer link disappears unless `doa_show` is `'1'` and at least one poster is active; a logged-in admin sees it with a banner. The switch defaults off because poster wording can be a therapeutic claim (see Compliance constraint). `poster_schema()` creates the table on the first admin visit; keep it in step with `schema.sql`.
+
 ## Theme and label content
 
 The storefront follows the 2026 product label: maroon, gold and parchment tokens at the top of `assets/style.css`. Backgrounds are plain by the owner's choice, with no songket or batik patterns: the pattern printed on the sticker is a Christmas vector (trees, snowflakes) and must not be used. `page_top()`, `label_info()` and `ikon()` live in `public_html/_partials.php`. The ingredient list and storage text in `label_info()` are fixed and must match the printed label; company, address, WhatsApp and the cosmetic notification number (`not_no`) come from settings. The admin panel gets the same colours through the `brand` palette in `admin/_layout.php`.
