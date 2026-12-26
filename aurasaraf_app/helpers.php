@@ -595,7 +595,7 @@ function polisi_jenis(): array
         ],
         'priv' => [
             'tajuk' => 'Polisi Privasi', 'label' => 'Polisi privasi', 'fail' => 'polisi-privasi.php',
-            'asal'  => '2026-12-22',
+            'asal'  => '2026-12-26',
             'desc'  => 'Data peribadi yang {kedai} kumpul semasa anda membeli, tujuannya, kepada siapa ia didedahkan dan hak anda di bawah PDPA 2010.',
             'wa'    => 'Salam, saya nak tanya pasal data peribadi saya.',
         ],
@@ -716,6 +716,7 @@ Kami hanya mengumpul data yang perlu untuk memproses dan menghantar pesanan anda
 - **Butiran pesanan:** produk, kuantiti, jumlah, nombor pesanan, status pesanan dan penghantaran, kurier dan nombor tracking.
 - **Bayaran:** cara bayaran yang dipilih. Bagi FPX: nombor bil, status dan jumlah bayaran daripada gerbang pembayaran Billplz. Bagi pindahan bank atau DuitNow QR: resit bayaran yang anda muat naik.
 - **WhatsApp:** jika anda menghubungi kami atau membuat pesanan melalui WhatsApp, nombor telefon dan mesej anda.
+- **Parcel:** bagi pesanan melalui WhatsApp, leader atau agent, kami menyimpan nama, no. telefon, bilangan item, nombor tracking dan status parcel daripada rekod SPX supaya anda boleh menyemaknya di {semak}.
 - **Data teknikal:** alamat IP semasa anda membuat pesanan dan menyemak pesanan, untuk mengehadkan cubaan berulang dan mencegah penyalahgunaan.
 Kami tidak menerima dan tidak menyimpan nombor kad, nama pengguna atau kata laluan perbankan, TAC atau OTP anda. Butiran itu dimasukkan terus di halaman bank anda melalui Billplz.
 
@@ -741,6 +742,7 @@ Sesetengah penyedia ini, seperti Google dan WhatsApp, memproses data di luar Mal
 
 ## 5. Tempoh simpanan
 - Data pesanan, termasuk resit bayaran, disimpan selama **7 tahun** dari tarikh pesanan untuk tujuan perakaunan, cukai dan pertikaian, kemudian dipadam atau dijadikan tanpa nama.
+- Rekod parcel SPX untuk semakan dipadam selepas 180 hari.
 - Rekod semakan pesanan (alamat IP, dan no. telefon dalam bentuk kod sehala) dipadam secara berkala selepas 7 hari.
 - Salinan sandaran pangkalan data disimpan untuk tempoh terhad dan digantikan dengan salinan yang lebih baharu.
 
@@ -748,7 +750,8 @@ Sesetengah penyedia ini, seperti Google dan WhatsApp, memproses data di luar Mal
 - Semua sambungan ke laman web disulitkan (HTTPS).
 - Akses kepada data pesanan terhad kepada pemilik dan kakitangan kedai yang log masuk ke panel admin, dan setiap perubahan direkodkan dalam log audit.
 - Resit bayaran disimpan di luar folder awam laman web dan hanya boleh dibuka oleh admin.
-- Semak pesanan memerlukan nombor pesanan **dan** no. telefon yang digunakan semasa memesan, tidak mendedahkan sama ada sesuatu no. telefon pernah membeli, dan cubaan berulang dihadkan.
+- Butiran penuh pesanan website hanya boleh dibuka dengan nombor pesanan **dan** no. telefon yang digunakan semasa memesan.
+- Semakan parcel dengan no. telefon sahaja menunjukkan nama yang ditutup sebahagiannya, tarikh, bilangan item, status dan nombor tracking. Alamat tidak dipaparkan. Cubaan berulang dihadkan.
 - Jika berlaku pelanggaran data yang menjejaskan anda, kami akan memaklumkan Pesuruhjaya Perlindungan Data Peribadi dan anda seperti yang dikehendaki undang-undang.
 
 ## 7. Kuki

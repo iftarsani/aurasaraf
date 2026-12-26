@@ -32,6 +32,7 @@ function admin_header(string $title, string $active = ''): void
         'Sistem'  => ['settings.php' => ['Tetapan', 'cog']],
     ];
     if (function_exists('poster_schema')) $groups['Katalog']['posters.php'] = ['Poster Doa', 'photo'];
+    if (function_exists('parcel_schema')) $groups['Jualan']['parcels.php'] = ['Parcel SPX', 'cube'];
     if (admin_is_owner() && function_exists('seller_schema')) $groups['Jualan']['sellers.php'] = ['Leader & Agent', 'users'];
     if (admin_is_owner()) $groups['Sistem']['admins.php'] = ['Admin & staf', 'users'];
     if (admin_is_superadmin()) {

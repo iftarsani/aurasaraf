@@ -74,3 +74,4 @@ require APP_PATH . '/backup.php';
 // is_file: fail naik ke live satu demi satu, jadi bootstrap.php mungkin tiba dahulu.
 if (is_file(APP_PATH . '/sellers.php')) require APP_PATH . '/sellers.php';
 if (is_file(APP_PATH . '/posters.php')) require APP_PATH . '/posters.php';
+if (is_file(APP_PATH . '/parcels.php')) require APP_PATH . '/parcels.php';

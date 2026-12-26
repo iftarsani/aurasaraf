@@ -121,6 +121,10 @@ Sandbox (`www.billplz-sandbox.com`) and live are separate accounts with separate
 - `seller_schema()` creates the tables/columns on the first admin visit (the live DB does not receive schema.sql); keep it in step with `schema.sql`.
 - Sellers see only the buyer's first name. The tier prices must never reach a storefront page, label or invoice.
 
+## Parcel SPX (Excel import)
+
+Interim until every order enters the site: `admin/parcels.php` reads the SPX .xlsx export (own reader in `aurasaraf_app/parcels.php`, no ZipArchive) into `parcels`, separate from `orders`, stock, reports and commission. `semak.php` with a phone number only shows matching parcels (`parcel_lookup()`, owner's choice 2026-12-26) with a masked name and never the address; with an order number too it still goes through `order_lookup()`. The upload is not stored, rows are purged after `PARCEL_KEEP_DAYS` (also stated in the privacy text), and an older file never moves a delivered parcel back. `parcel_schema()` creates the table on the first admin visit; keep it in step with `schema.sql`.
+
 ## Poster doa
 
 `aurasaraf_app/posters.php`, `admin/posters.php` and `doa.php`: posters the owner uploads for visitors to save and share, stored in `uploads/doa/`. The page returns 404 and the footer link disappears unless `doa_show` is `'1'` and at least one poster is active; a logged-in admin sees it with a banner. `poster_popup()` puts the top active poster in a `<dialog>` on every load of `index.php` when `doa_popup` is `'1'` (own switch, independent of the page); it is skipped while the buyer is ordering (form errors, `?add=`, or a URL hash). Both switches default off because poster wording can be a therapeutic claim (see Compliance constraint). `poster_schema()` creates the table on the first admin visit; keep it in step with `schema.sql`.

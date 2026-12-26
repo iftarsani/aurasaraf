@@ -303,6 +303,22 @@ CREATE TABLE IF NOT EXISTS order_lookups (
   KEY idx_phone_time (phone_hash, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Parcel SPX dari fail Excel (admin/parcels.php). Sama dengan parcel_schema() dalam parcels.php.
+CREATE TABLE IF NOT EXISTS parcels (
+  id           INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  tracking_no  VARCHAR(40)  NOT NULL UNIQUE,
+  status       VARCHAR(60)  NOT NULL DEFAULT '',
+  name         VARCHAR(120) NOT NULL DEFAULT '',
+  phone        VARCHAR(20)  NOT NULL,
+  item         VARCHAR(190) NOT NULL DEFAULT '',
+  qty          INT UNSIGNED NOT NULL DEFAULT 0,
+  spx_at       DATETIME NULL,
+  delivered_at DATETIME NULL,
+  created_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  KEY idx_phone (phone, spx_at), KEY idx_spx_at (spx_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Poster doa (doa.php). Sama dengan poster_schema() dalam posters.php.
 CREATE TABLE IF NOT EXISTS posters (
   id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
